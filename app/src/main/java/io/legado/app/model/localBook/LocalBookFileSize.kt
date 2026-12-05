@@ -6,6 +6,7 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import splitties.init.appCtx
 import java.io.File
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
 
@@ -20,6 +21,9 @@ internal suspend fun localBookFileSize(bookUrl: String): Long? = try {
 } catch (_: Exception) {
     null
 }
+
+internal fun localFile(url: String): File =
+    if (url.startsWith("file:", ignoreCase = true)) File(URI(url)) else File(url)
 
 internal fun localFileByteSize(file: File): Long? {
     if (!file.canRead()) return null

@@ -669,39 +669,6 @@ interface BookDao {
 
     @Query(
         """
-        SELECT 
-            bookUrl,
-            name,
-            author,
-            origin,
-            originName,
-            coverUrl,
-            customCoverUrl,
-            durChapterTitle,
-            durChapterTime,
-            durChapterPos,
-            latestChapterTitle,
-            latestChapterTime,
-            lastCheckCount,
-            totalChapterNum,
-            durChapterIndex,
-            type,
-            `group`,
-            `order`,
-            canUpdate,
-            ifnull(customIntro, ifnull(listIntro, intro)) as intro,
-            kind,
-            customTag,
-            seriesId,
-            seriesOrder,
-            wordCount
-        FROM books 
-        WHERE type & ${BookType.image} > 0
-        AND $PUBLIC_BOOK_FILTER
-        """
-    )
-    @Query(
-        """
         SELECT
             bookUrl,
             name,
@@ -1185,21 +1152,6 @@ interface BookDao {
     )
     fun flowBookShelfLocalNoGroupPreview(): Flow<List<BookShelfItem>>
 
-    @Query(
-        """
-        SELECT bookUrl, name, author, origin, originName,
-            coverUrl, customCoverUrl, durChapterTitle, durChapterTime,
-            durChapterPos, latestChapterTitle, latestChapterTime,
-            lastCheckCount, totalChapterNum, durChapterIndex,
-            type, `group`, `order`, canUpdate,
-            ifnull(customIntro, ifnull(listIntro, intro)) as intro, kind, customTag, seriesId, seriesOrder, wordCount
-        FROM books
-        WHERE type & ${BookType.image} > 0
-            AND $PUBLIC_BOOK_FILTER
-        ORDER BY durChapterTime DESC
-        LIMIT 10
-        """
-    )
     @Query(
         """
         SELECT bookUrl, name, author, origin, originName,

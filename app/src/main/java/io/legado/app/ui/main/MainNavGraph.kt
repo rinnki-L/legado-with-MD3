@@ -1123,7 +1123,6 @@ fun MainActivity.mainEntryProvider(
         }
     }
 
-    }
 
     entry<MainRouteVideoPlay> { route ->
         val bookUrl = route.bookUrl
