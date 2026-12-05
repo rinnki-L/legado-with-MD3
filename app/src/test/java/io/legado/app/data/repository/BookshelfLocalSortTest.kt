@@ -297,7 +297,7 @@ class BookshelfLocalSortTest {
         val release = CountDownLatch(1)
         val calls = AtomicInteger()
         // 第一次读取模拟阻塞在 SAF 查询里的慢读取：刷新清空缓存后才返回旧值 4
-        val reader: suspend (String, Boolean) -> Long? = { _, _ ->
+        val reader: suspend (String) -> Long? = { _ ->
             if (calls.incrementAndGet() == 1) {
                 entered.countDown()
                 release.await(20, TimeUnit.SECONDS)
@@ -362,7 +362,7 @@ class BookshelfLocalSortTest {
         val release = CountDownLatch(1)
         val calls = AtomicInteger()
         // 模拟慢速的 SAF 漫画递归读取：放行前所有订阅都只能等待
-        val reader: suspend (String, Boolean) -> Long? = { _, _ ->
+        val reader: suspend (String) -> Long? = { _ ->
             calls.incrementAndGet()
             entered.countDown()
             release.await(20, TimeUnit.SECONDS)
@@ -400,7 +400,7 @@ class BookshelfLocalSortTest {
     fun `switching to an online group does not wait for a blocked local read`() {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
-        val reader: suspend (String, Boolean) -> Long? = { _, _ ->
+        val reader: suspend (String) -> Long? = { _ ->
             entered.countDown()
             release.await(20, TimeUnit.SECONDS)
             5L
@@ -470,7 +470,7 @@ class BookshelfLocalSortTest {
         val slowEntered = CountDownLatch(1)
         val release = CountDownLatch(1)
         lateinit var slowUrl: String
-        val reader: suspend (String, Boolean) -> Long? = { url, _ ->
+        val reader: suspend (String) -> Long? = { url ->
             if (url == slowUrl) {
                 slowEntered.countDown()
                 release.await(20, TimeUnit.SECONDS)

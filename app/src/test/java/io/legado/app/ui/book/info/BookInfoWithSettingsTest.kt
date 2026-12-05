@@ -25,6 +25,7 @@ class BookInfoWithSettingsTest {
                 bookInfoFollowCoverColor = false,
             ),
             cover = CoverSettings(loadOnlyOnWifi = true),
+            other = OtherSettings(),
         )
 
         assertEquals("off", result.bookInfoNetworkCoverBackground)
