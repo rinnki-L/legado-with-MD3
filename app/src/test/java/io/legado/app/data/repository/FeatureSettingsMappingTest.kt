@@ -17,7 +17,8 @@ class FeatureSettingsMappingTest {
         val preferences = mutablePreferencesOf()
 
         assertEquals(AppShellSettings(), preferences.toAppShellSettings())
-        assertEquals(ThemeSettings(), preferences.toThemeSettings())
+        // 自用 fork 默认纸墨主题（appTheme = "14"）
+        assertEquals(ThemeSettings(appTheme = "14"), preferences.toThemeSettings())
     }
 
     @Test
