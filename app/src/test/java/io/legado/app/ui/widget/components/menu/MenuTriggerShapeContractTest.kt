@@ -115,7 +115,6 @@ class MenuTriggerShapeContractTest {
             "io/legado/app/ui/book/read/sheet/ClickActionConfigSheet.kt",
             "io/legado/app/ui/book/knowledge/BookKnowledgeDetailScreen.kt",
             "io/legado/app/ui/book/knowledge/BookCharacterDetailScreen.kt",
-            "io/legado/app/ui/book/manga/MangaReaderSheets.kt",
         ).forEach { path ->
             val source = sourceOf(path)
             val compactCount = Regex("compact = true").findAll(source).count()

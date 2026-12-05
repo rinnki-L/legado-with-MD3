@@ -75,7 +75,6 @@ import io.legado.app.core.ui.player.playerUnderlaySemantics
 import io.legado.app.data.repository.BookRepository
 import io.legado.app.data.repository.ReadAloudSettingsRepository
 import io.legado.app.domain.gateway.BackupSettingsGateway
-import io.legado.app.domain.gateway.MangaSettingsGateway
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.PlaybackCapsuleGateway
 import io.legado.app.domain.model.PlaybackCapsuleSource
@@ -277,18 +276,6 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
         fun createReadBookMediaControlIntent(context: Context): Intent =
             MainIntent.createReadBookMediaControlIntent(context)
 
-        fun createReadMangaIntent(
-            context: Context,
-            bookUrl: String? = null,
-            inBookshelf: Boolean = true,
-            chapterChanged: Boolean = false,
-        ): Intent = MainIntent.createReadMangaIntent(
-            context = context,
-            bookUrl = bookUrl,
-            inBookshelf = inBookshelf,
-            chapterChanged = chapterChanged,
-        )
-
         fun createAudioPlayIntent(
             context: Context,
             bookUrl: String? = null,
@@ -374,7 +361,6 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
     private val viewModel by viewModel<MainViewModel>()
     private val bookshelfCoverPreloader by inject<BookshelfCoverPreloader>()
     private val otherSettingsGateway by inject<OtherSettingsGateway>()
-    private val mangaSettingsGateway by inject<MangaSettingsGateway>()
     private val backupSettingsGateway by inject<BackupSettingsGateway>()
     private val readAloudSettingsRepository by inject<ReadAloudSettingsRepository>()
     internal val navRouteTracker by inject<MainNavRouteTracker>()
@@ -406,7 +392,6 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
     private var restoredReadBookRoute: MainRouteReadBook? = null
     internal var activeReadBookInputHandler: ReadBookInputHandler? = null
     internal var activeReadBookRoute: MainRouteReadBook? = null
-    internal var activeMangaKeyHandler: ((Int) -> Boolean)? = null
 
     /** 听书/朗读浮层及其退场动画期间，由浮层接管窗口交互。 */
     private var isPlaybackOverlayVisible = false
@@ -562,10 +547,6 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
         val defaultToRead by defaultToReadFlow.collectAsStateWithLifecycle(
             otherSettingsGateway.currentSettings.defaultToRead,
         )
-        val mangaSettings by mangaSettingsGateway.settings.collectAsStateWithLifecycle(
-            mangaSettingsGateway.currentSettings,
-        )
-
         // 判据来自当前窗口，旋转 / 折叠展开 / 自由窗口改尺寸都会重组，见 AppAdaptiveNavigation。
         val baseAdaptiveEnvironment = currentMainAdaptiveLayoutEnvironment(
             configuration.appShell.multiPaneMode, 0.dp,
@@ -637,7 +618,7 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
         val currentHasAdaptivePair by rememberUpdatedState(hasAdaptivePair)
         val activeRoute = backStack.lastOrNull()
         val fullScreenContent =
-            activeRoute is MainRouteReadBook || activeRoute is MainRouteReadManga ||
+            activeRoute is MainRouteReadBook ||
                     activeRoute is MainRouteWebView || activeRoute is io.legado.app.ui.rss.read.MainRouteRssRead ||
                     activeRoute is MainRouteAudioPlay || activeRoute is MainRouteVideoPlay ||
                     activeRoute == MainRouteReadAloudPlayer
@@ -991,7 +972,6 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                             entryProvider = mainEntryProvider(
                                 backStack = backStack,
                                 configuration = configuration,
-                                showMangaUi = mangaSettings.showMangaUi,
                                 useRail = useRail,
                                 sharedTransitionScope = this@SharedTransitionLayout,
                                 panesEnabled = listDetailEnabled,
@@ -1311,10 +1291,6 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        val mangaHandler = activeMangaKeyHandler
-        if (!isPlaybackOverlayVisible && mangaHandler != null &&
-            navRouteTracker.currentRoute is MainRouteReadManga && mangaHandler(keyCode)
-        ) return true
         if (foregroundReadBookInputHandler?.onKeyDown(keyCode, event) == true) return true
         return super.onKeyDown(keyCode, event)
     }

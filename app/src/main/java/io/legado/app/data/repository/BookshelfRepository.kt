@@ -53,7 +53,7 @@ class BookshelfRepository(
     private val settingsGateway: BookshelfSettingsGateway,
     cacheFile: File = File(appCtx.cacheDir, DEFAULT_CACHE_FILE_NAME),
     private val scope: CoroutineScope = defaultRepositoryScope(),
-    private val fileSizeReader: suspend (bookUrl: String, mayBeMangaDirectory: Boolean) -> Long? =
+    private val fileSizeReader: suspend (bookUrl: String) -> Long? =
         ::localBookFileSize,
 ) {
     internal companion object {
@@ -362,7 +362,7 @@ class BookshelfRepository(
                 return CompletableDeferred(MeasureOutcome(value = null, accepted = false))
             }
             val deferred = scope.async(Dispatchers.IO, start = CoroutineStart.LAZY) {
-                val measured = fileSizeReader(item.target.bookUrl, item.target.mayBeMangaDirectory)
+                val measured = fileSizeReader(item.target.bookUrl)
                 ensureActive()
                 val accepted = cache.putFileSize(item.target.bookUrl, item.stamp, measured, item.token)
                 if (accepted) schedulePersist()

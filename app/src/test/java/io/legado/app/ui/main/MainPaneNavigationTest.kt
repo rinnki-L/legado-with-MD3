@@ -7,16 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MainPaneNavigationTest {
-    @Test fun mangaSettingsUseTheSettingsPaneAndKeepTheirParentForBack() {
-        val stack = mutableListOf<NavKey>(MainRouteHome, MainRouteSettings)
-        val tracker = MainNavRouteTracker()
-        val navigation = MainEntryNavigation(MainRouteSettings, stack, true, tracker) { error("Pane navigation should handle settings") }
-        navigation.pushRoute(MainRouteSettingsManga())
-        assertEquals(listOf(MainRouteHome, MainRouteSettings, MainRouteSettingsManga()), stack)
-        assertTrue(supportsMainPanes(MainRouteSettingsManga::class))
-        stack.removeAt(stack.lastIndex)
-        assertEquals(MainRouteSettings, stack.last())
-    }
     @Test
     fun changingHomeTabClearsPreviousRightPane() {
         val stack = mutableListOf<NavKey>(MainRouteHome, MainRouteSettings)
@@ -177,7 +167,6 @@ class MainPaneNavigationTest {
         val initial = stack.toList()
         assertFalse(selectMainPaneChild(stack, MainRouteHome, MainRouteAbout))
         assertFalse(selectMainPaneChild(stack, MainRouteSettingsRead, MainRouteReadBook("book")))
-        assertFalse(selectMainPaneChild(stack, MainRouteSettingsRead, MainRouteReadManga("book")))
         assertEquals(initial, stack)
         val reader = MainRouteReadBook("book")
         stack.clear()

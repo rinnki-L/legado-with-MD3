@@ -14,7 +14,6 @@ import io.legado.app.ui.book.cache.manage.BookCacheManageViewModel
 import io.legado.app.data.repository.HighlightRuleRepository
 import io.legado.app.data.repository.ReadStyleConfigStore
 import io.legado.app.data.repository.ReadStyleRepository
-import io.legado.app.data.repository.manga.MangaChapterPageLoader
 import io.legado.app.domain.gateway.ReadSettingsGateway
 import io.legado.app.domain.model.settings.ReadSettings
 import io.legado.app.help.config.ReadBookConfig
@@ -411,26 +410,6 @@ class ChapterCacheThemeTest {
         assertEquals(listOf(chapter.index), pending())
         BookHelp.saveContent(book, chapter, "night", ChapterCacheTheme.current(source))
         assertTrue(pending().isEmpty())
-    }
-
-    @Test
-    fun `manga pages refresh after a theme switch with and without retained pages`() = runBlocking {
-        val source = BookSource(bookSourceUrl = book.origin, bookSourceName = "theme").apply {
-            ruleContent = ContentRule(themeAware = true)
-            getContentRule().content = """@js:
-                var color = JSON.parse(java.getReadBookConfig()).bgStr.substring(1);
-                '<img src="https://theme.example/' + color + '.png"/>';
-            """.trimIndent()
-        }
-        database.database.bookSourceDao.insert(source)
-        MangaChapterPageLoader(RuntimeEnvironment.getApplication(), database.database).use { loader ->
-            assertEquals("https://theme.example/fedcba.png", loader.load(book, chapter).pages.single().imageUrl)
-            ReadSessionState.isDarkThemeOverride = true
-            assertEquals("https://theme.example/123456.png", loader.load(book, chapter).pages.single().imageUrl)
-            loader.close()
-            ReadSessionState.isDarkThemeOverride = false
-            assertEquals("https://theme.example/fedcba.png", loader.load(book, chapter).pages.single().imageUrl)
-        }
     }
 
     @Test

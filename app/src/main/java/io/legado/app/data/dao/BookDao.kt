@@ -47,7 +47,6 @@ interface BookDao {
             BookGroup.IdAudio -> flowAudio()
             BookGroup.IdNetNone -> flowNetNoGroup()
             BookGroup.IdLocalNone -> flowLocalNoGroup()
-            BookGroup.IdManga -> flowManga()
             BookGroup.IdVideo -> flowVideo()
             BookGroup.IdText -> flowText()
             BookGroup.IdError -> flowUpdateError()
@@ -70,7 +69,6 @@ interface BookDao {
             BookGroup.IdAudio -> flowBookShelfAudio()
             BookGroup.IdNetNone -> flowBookShelfNetNoGroup()
             BookGroup.IdLocalNone -> flowBookShelfLocalNoGroup()
-            BookGroup.IdManga -> flowBookShelfManga()
             BookGroup.IdVideo -> flowBookShelfVideo()
             BookGroup.IdText -> flowBookShelfText()
             BookGroup.IdError -> flowBookShelfUpdateError()
@@ -666,9 +664,6 @@ interface BookDao {
     )
     fun flowBookShelfReading(): Flow<List<BookShelfItem>>
 
-    @Query("SELECT * FROM books WHERE type & ${BookType.image} > 0")
-    fun flowManga(): Flow<List<Book>>
-
     @Query("SELECT * FROM books WHERE type & ${BookType.video} > 0")
     fun flowVideo(): Flow<List<Book>>
 
@@ -705,8 +700,6 @@ interface BookDao {
         AND $PUBLIC_BOOK_FILTER
         """
     )
-    fun flowBookShelfManga(): Flow<List<BookShelfItem>>
-
     @Query(
         """
         SELECT
@@ -1045,7 +1038,6 @@ interface BookDao {
             WHERE type & ${BookType.local} > 0
             AND ($PUBLIC_GROUP_MASK & `group`) = 0
             AND $PUBLIC_BOOK_FILTER
-        UNION ALL SELECT ${BookGroup.IdManga}, COUNT(*) FROM books WHERE type & ${BookType.image} > 0 AND $PUBLIC_BOOK_FILTER
         UNION ALL SELECT ${BookGroup.IdText}, COUNT(*) FROM books WHERE type & ${BookType.text} > 0 AND $PUBLIC_BOOK_FILTER
         UNION ALL SELECT ${BookGroup.IdError}, COUNT(*) FROM books WHERE type & ${BookType.updateError} > 0 AND $PUBLIC_BOOK_FILTER
         UNION ALL SELECT ${BookGroup.IdUnread}, COUNT(*) FROM books WHERE durChapterIndex = 0 AND durChapterPos = 0 AND $PUBLIC_BOOK_FILTER
@@ -1074,7 +1066,6 @@ interface BookDao {
             BookGroup.IdAudio -> flowBookShelfAudioPreview()
             BookGroup.IdNetNone -> flowBookShelfNetNoGroupPreview()
             BookGroup.IdLocalNone -> flowBookShelfLocalNoGroupPreview()
-            BookGroup.IdManga -> flowBookShelfMangaPreview()
             BookGroup.IdVideo -> flowBookShelfVideoPreview()
             BookGroup.IdText -> flowBookShelfTextPreview()
             BookGroup.IdError -> flowBookShelfUpdateErrorPreview()
@@ -1209,8 +1200,6 @@ interface BookDao {
         LIMIT 10
         """
     )
-    fun flowBookShelfMangaPreview(): Flow<List<BookShelfItem>>
-
     @Query(
         """
         SELECT bookUrl, name, author, origin, originName,

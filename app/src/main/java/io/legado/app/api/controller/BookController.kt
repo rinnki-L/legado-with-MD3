@@ -22,7 +22,6 @@ import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ChapterCacheTheme
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.isLocal
-import io.legado.app.help.book.isLocalManga
 import io.legado.app.domain.gateway.BookshelfSettingsGateway
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.model.BookCover
@@ -201,9 +200,6 @@ object BookController {
             return returnData.setErrorMsg("参数index不能为空, 请指定目录序号")
         }
         val book = appDb.bookDao.getBook(bookUrl)
-        if (book?.isLocalManga == true) {
-            return returnData.setErrorMsg(appCtx.getString(R.string.local_manga_requires_reader))
-        }
         val chapter = runBlocking {
             var chapter = appDb.bookChapterDao.getChapter(bookUrl, index)
             var wait = 0

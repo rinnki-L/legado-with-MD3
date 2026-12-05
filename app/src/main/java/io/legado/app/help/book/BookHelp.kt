@@ -1306,7 +1306,6 @@ object BookHelp {
         bookChapter: BookChapter,
         upgradeRubyCache: (String) -> String?,
     ): String? {
-        if (book.isLocalManga) return null
         val localRubyBook = book.isEpub || book.isMobi
         val file = cachedChapterContentFile(book, bookChapter)
         if (file.exists()) {

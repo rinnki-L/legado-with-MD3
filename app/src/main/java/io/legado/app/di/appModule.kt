@@ -1,14 +1,9 @@
 package io.legado.app.di
 
 import android.os.Build
-import io.legado.app.data.repository.manga.translation.MangaTranslationRepository
-import io.legado.app.domain.gateway.MangaTranslationGateway
-import io.legado.app.feature.manga.translation.MangaTranslationViewModel
-import io.legado.app.feature.settings.manga.MangaConfigViewModel
 import io.legado.app.feature.settings.search.SettingsSearchViewModel
 import io.legado.app.domain.gateway.AiImageGateway
 import io.legado.app.data.repository.ai.AiImageRepository
-import io.legado.app.data.repository.manga.translation.MangaImageEditor
 import coil3.ImageLoader
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
@@ -76,7 +71,6 @@ import io.legado.app.data.repository.ImportBookSettingsRepository
 import io.legado.app.data.repository.LabSettingsRepository
 import io.legado.app.data.repository.LocalBookRepository
 import io.legado.app.data.repository.LocalPasswordRepository
-import io.legado.app.data.repository.MangaSettingsRepository
 import io.legado.app.data.repository.OtherConfigSystemRepository
 import io.legado.app.data.repository.OtherSettingsRepository
 import io.legado.app.data.repository.PrivateAccessRepository
@@ -110,10 +104,6 @@ import io.legado.app.data.repository.TxtTocRuleRepository
 import io.legado.app.data.repository.UploadRepository
 import io.legado.app.data.repository.WebDavBackupRepository
 import io.legado.app.data.repository.WebDavReadingProgressRepository
-import io.legado.app.data.repository.manga.DefaultMangaReaderSession
-import io.legado.app.data.repository.manga.MangaReaderActionRepository
-import io.legado.app.data.repository.manga.MangaExportRepository
-import io.legado.app.data.repository.manga.MangaReaderDataRepository
 import io.legado.app.data.security.CloudTtsCredentialCipher
 import io.legado.app.domain.gateway.AiArtifactGateway
 import io.legado.app.domain.gateway.AiChatGateway
@@ -162,10 +152,6 @@ import io.legado.app.domain.gateway.ImportBookSettingsGateway
 import io.legado.app.domain.gateway.LabSettingsGateway
 import io.legado.app.domain.gateway.LocalBookGateway
 import io.legado.app.domain.gateway.LocalPasswordGateway
-import io.legado.app.domain.gateway.MangaReaderDataGateway
-import io.legado.app.domain.gateway.MangaExportGateway
-import io.legado.app.domain.gateway.MangaReaderSessionFactory
-import io.legado.app.domain.gateway.MangaSettingsGateway
 import io.legado.app.domain.gateway.OtherConfigSystemGateway
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.PlaybackCapsuleGateway
@@ -242,7 +228,6 @@ import io.legado.app.help.coil.CoverFetcher
 import io.legado.app.help.coil.CoverInterceptor
 import io.legado.app.help.config.ThemePackageManager
 import io.legado.app.help.http.okHttpClient
-import io.legado.app.help.http.okHttpClientManga
 import io.legado.app.model.LegacyReaderSession
 import io.legado.app.model.ReadAloudSessionStore
 import io.legado.app.model.ReaderSession
@@ -279,7 +264,6 @@ import io.legado.app.ui.book.knowledge.BookEventListViewModel
 import io.legado.app.ui.book.knowledge.BookKnowledgeDetailViewModel
 import io.legado.app.ui.book.knowledge.BookKnowledgeListViewModel
 import io.legado.app.ui.book.manage.BookshelfManageScreenViewModel
-import io.legado.app.ui.book.manga.MangaReaderViewModel
 import io.legado.app.ui.book.read.ReadBookViewModel
 import io.legado.app.ui.book.read.ReaderSessionViewModel
 import io.legado.app.ui.book.readRecord.ReadRecordOverviewViewModel
@@ -355,8 +339,6 @@ import io.legado.app.ui.tagGroupRule.TagGroupRuleViewModel
 import io.legado.app.ui.widget.components.privacy.PrivateReadGateViewModel
 import io.legado.app.utils.isNightMode
 import io.legado.app.utils.sysConfiguration
-import kotlinx.coroutines.Dispatchers
-import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -427,18 +409,7 @@ val appModule = module {
     single<CoverSettingsGateway> { CoverSettingsRepository() }
     single<BackupSettingsGateway> { BackupSettingsRepository() }
     single<LabSettingsGateway> { LabSettingsRepository() }
-    single<MangaSettingsGateway> { MangaSettingsRepository() }
     single<AiImageGateway> { AiImageRepository() }
-    // 本地引擎、模型仓库与可用/不可用装配由 engine 维度提供（见 MangaEngineModule）。
-    single<io.legado.app.domain.gateway.MangaCloudOcrGateway> { io.legado.app.data.repository.manga.translation.MangaCloudOcrConfigRepository(get()) }
-    single { io.legado.app.data.repository.manga.translation.MangaCloudOcr(get(), get()) }
-    single<MangaTranslationGateway> { MangaTranslationRepository(get(), get(), get(), get(), translationSettings = get(),
-        localEngine = get(),
-        imageEditor = MangaImageEditor(get())::edit,
-        cloudDetector = get<io.legado.app.data.repository.manga.translation.MangaCloudOcr>()::detect,
-        cloudIdentity = get<io.legado.app.data.repository.manga.translation.MangaCloudOcr>()::identity) }
-    viewModelOf(::MangaTranslationViewModel)
-    viewModelOf(::MangaConfigViewModel)
     viewModelOf(::SettingsSearchViewModel)
     single<ChangeSourceSettingsGateway> { ChangeSourceSettingsRepository() }
     single<ImportBookSettingsGateway> { ImportBookSettingsRepository() }
@@ -465,19 +436,6 @@ val appModule = module {
     singleOf(::ReadStyleConfigStore)
     singleOf(::ReadBookStyleConfigRepository)
     single<ReadStyleGateway> { get<ReadBookStyleConfigRepository>() }
-    factoryOf(::MangaReaderDataRepository)
-    factoryOf(::MangaReaderActionRepository)
-    factory<MangaExportGateway> { MangaExportRepository(get(), get()) }
-    factory<MangaReaderDataGateway> { get<MangaReaderDataRepository>() }
-    factory<MangaReaderSessionFactory> {
-        MangaReaderSessionFactory {
-            DefaultMangaReaderSession(
-                dataGateway = get<MangaReaderDataGateway>(),
-                stateDispatcher = Dispatchers.Default,
-                ioDispatcher = Dispatchers.IO,
-            )
-        }
-    }
     singleOf(::ExploreBooksUseCase)
     singleOf(::ExploreKindUiUseCase)
     singleOf(::SaveSearchBooksUseCase)
@@ -605,7 +563,7 @@ val appModule = module {
                 }
                 add(SvgDecoder.Factory())
                 add(CoverInterceptor())
-                add(CoverFetcher.Factory(okHttpClient, okHttpClientManga))
+                add(CoverFetcher.Factory(okHttpClient))
             }
             .crossfade(true)
             .build()
@@ -810,7 +768,6 @@ val appModule = module {
             bookKnowledgeGateway = get(),
         )
     }
-    viewModelOf(::MangaReaderViewModel)
     viewModelOf(::VideoPlayerViewModel)
     viewModelOf(::ReaderSessionViewModel)
     viewModel {

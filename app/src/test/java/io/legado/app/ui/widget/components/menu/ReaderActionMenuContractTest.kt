@@ -103,22 +103,6 @@ class ReaderActionMenuContractTest {
             Regex("var expanded by remember\\(action\\.id\\)").findAll(more).count(),
         )
 
-        val manga = codeOf(MANGA_SHEETS)
-        assertTrue(
-            "漫画动作格「更多」门控丢失",
-            manga.contains("hasMore = action.longClickIntent != null"),
-        )
-    }
-
-    /** 漫画长按动作只有一条，点击后派发该动作自己的 intent。 */
-    @Test
-    fun mangaLongActionKeepsIntent() {
-        val source = codeOf(MANGA_SHEETS)
-        assertTrue(
-            "漫画长按文案丢失",
-            source.contains("R.string.source_custom_button_long_action"),
-        )
-        assertTrue("漫画长按未派发 intent", source.contains("dispatch(longClickIntent)"))
     }
 
     /** 迁完后 5 处动作格菜单都应是受控 [AppActionMenu]，且锚点是动作格矩形。 */
@@ -150,17 +134,6 @@ class ReaderActionMenuContractTest {
             more.contains("removePrefix(ReaderMorePageAnimIdPrefix).toIntOrNull()"),
         )
 
-        val manga = codeOf(MANGA_SHEETS)
-        assertEquals("漫画仍手画菜单", 0, Regex("RoundDropdownMenu").findAll(manga).count())
-        assertTrue("漫画菜单未受控", manga.contains("embeddedExpanded = expanded"))
-        assertTrue(
-            "漫画菜单锚点丢失",
-            manga.contains("modifier = Modifier.matchParentSize()"),
-        )
-        assertTrue(
-            "漫画菜单缺少稳定 ID",
-            manga.contains("private const val MangaSourceLongAction = \"manga_source_long_action\""),
-        )
     }
 
     private fun codeOf(path: String): String = sourceOf(path)
@@ -183,6 +156,5 @@ class ReaderActionMenuContractTest {
 
     private companion object {
         const val MORE_ACTIONS = "io/legado/app/ui/book/read/sheet/ReaderMoreActionsSheet.kt"
-        const val MANGA_SHEETS = "io/legado/app/ui/book/manga/MangaReaderSheets.kt"
     }
 }

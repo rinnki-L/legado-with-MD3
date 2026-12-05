@@ -177,7 +177,7 @@ class MainNavRouteRegistryTest {
 
         /** 书籍页本身：它们是普通目的地，不参与子页名单。 */
         val bookPageRoutes = setOf(
-            "MainRouteReadBook", "MainRouteReadManga", "MainRouteBookInfo"
+            "MainRouteReadBook", "MainRouteBookInfo"
         )
 
         /**

@@ -95,9 +95,6 @@ import io.legado.app.ui.book.knowledge.CharacterDetailIntent
 import io.legado.app.ui.book.knowledge.deleteCharacterAvatar
 import io.legado.app.ui.book.knowledge.saveCharacterAvatar
 import io.legado.app.ui.book.manage.BookshelfManageRouteScreen
-import io.legado.app.ui.book.manga.MangaReaderIntent
-import io.legado.app.ui.book.manga.MangaReaderRouteScreen
-import io.legado.app.ui.book.manga.MangaReaderViewModel
 import io.legado.app.ui.book.read.ReadBookController
 import io.legado.app.ui.book.read.ReadBookInitRequest
 import io.legado.app.ui.book.read.ReadBookIntent
@@ -147,10 +144,6 @@ import io.legado.app.feature.settings.search.SettingsSearchCatalog
 import io.legado.app.feature.settings.search.SettingsSearchPage
 import io.legado.app.feature.settings.search.SettingsSearchTargetScope
 import io.legado.app.feature.settings.reading.ReadSetting
-import io.legado.app.feature.settings.manga.MangaConfigRouteScreen
-import io.legado.app.feature.manga.translation.MangaTranslationGlobalSettingsContent
-import io.legado.app.feature.manga.translation.MangaTranslationIntent
-import io.legado.app.feature.manga.translation.MangaTranslationViewModel
 import io.legado.app.ui.config.ai.AiConfigRouteScreen
 import io.legado.app.ui.config.ai.AiModelEditRouteScreen
 import io.legado.app.ui.config.ai.AiProviderEditRouteScreen
@@ -295,7 +288,6 @@ private fun MainActivity.exitReaderGate(backStack: MutableList<NavKey>, route: N
 fun MainActivity.mainEntryProvider(
     backStack: MutableList<NavKey>,
     configuration: AppUiConfiguration,
-    showMangaUi: Boolean,
     useRail: Boolean,
     sharedTransitionScope: SharedTransitionScope,
     navigateToRoute: (NavKey) -> Unit,
@@ -581,13 +573,8 @@ fun MainActivity.mainEntryProvider(
                             sharedCoverKey = sharedCoverKey
                         )
                     )
-                } else if (book.shouldOpenMangaReader(showMangaUi)) {
-                    onNavigateToRoute(
-                        MainRouteReadManga(
-                            bookUrl = book.bookUrl,
-                            sharedCoverKey = sharedCoverKey
-                        )
-                    )
+                } else if (book.isImage) {
+                    this@mainEntryProvider.toastOnUi(R.string.unsupported_image_book)
                 } else {
                     onNavigateToRoute(
                         MainRouteReadBook(
@@ -694,7 +681,6 @@ fun MainActivity.mainEntryProvider(
             onBackClick = { onNavigateBack() },
             onNavigateToOther = { pushRoute(MainRouteSettingsOther) },
             onNavigateToRead = { pushRoute(MainRouteSettingsRead) },
-            onNavigateToManga = { pushRoute(MainRouteSettingsManga()) },
             // 朗读规则 hub：入口从「我的」移到设置，页面标题与这里统一叫「朗读设置」
             onNavigateToReadAloud = { pushRoute(MainRouteMultiRoleRule) },
             onNavigateToCover = { pushRoute(MainRouteSettingsCover) },
@@ -746,14 +732,6 @@ fun MainActivity.mainEntryProvider(
 
     entry<MainRouteSettingsRead> {
         SettingsDestinationContent(SettingsSearchPage.Reading, onNavigateBack)
-    }
-
-    entry<MainRouteSettingsManga> { route ->
-        SettingsDestinationContent(
-            SettingsSearchPage.Manga,
-            onNavigateBack,
-            startAtMangaTranslation = route.openTranslation,
-        )
     }
 
     entry<MainRouteSettingsCover> {
@@ -907,23 +885,6 @@ fun MainActivity.mainEntryProvider(
     entry<MainRouteReadBook>(
         metadata = readerEntryMetadata(configuration.appShell.predictiveBackEnabled)
     ) { route ->
-        // A legacy reading intent can carry a book URL or request the last-read book.
-        // Resolve it before composing the text reader so it never starts a manga as text.
-        var routeChecked by remember(route) { mutableStateOf(false) }
-        val isTopRoute = backStack.lastOrNull() == route
-        LaunchedEffect(route, isTopRoute) {
-            if (!isTopRoute || routeChecked) return@LaunchedEffect
-            val book = if (route.bookUrl.isNullOrEmpty()) {
-                bookRepository.getLastReadBookForReader()
-            } else {
-                bookRepository.getBook(route.bookUrl)
-            }
-            if (!MainNavigator.redirectLocalManga(backStack, route, book, navRouteTracker)) {
-                routeChecked = true
-            }
-        }
-        if (!routeChecked) return@entry
-
         PrivateReadGate(
             bookUrl = route.bookUrl,
             onExit = { exitReaderGate(backStack, route) },
@@ -1162,78 +1123,6 @@ fun MainActivity.mainEntryProvider(
         }
     }
 
-    entry<MainRouteReadManga>(
-        metadata = readerEntryMetadata(configuration.appShell.predictiveBackEnabled)
-    ) { route ->
-        PrivateReadGate(
-            bookUrl = route.bookUrl,
-            onExit = { exitReaderGate(backStack, route) },
-            onOpenLocalPasswordSettings = { onNavigateToRoute(MainRouteSettingsPrivate) },
-        ) {
-            val mangaViewModel = koinViewModel<MangaReaderViewModel>(
-                key = "ReadManga:${route.bookUrl ?: "last-read"}",
-            )
-            ConsumeBookPageResult(route, backStack.lastOrNull() == route, navRouteTracker) { result ->
-                when (result) {
-                    is BookPageResult.ChapterSelected ->
-                        mangaViewModel.onIntent(
-                            MangaReaderIntent.OpenChapter(
-                                result.index,
-                                result.position
-                            )
-                        )
-
-                    BookPageResult.BookDeleted -> MainNavigator.navigateBack(
-                        this@mainEntryProvider, backStack, navRouteTracker, fromRoute = route,
-                    )
-
-                    else -> Unit
-                }
-            }
-            MangaReaderRouteScreen(
-                bookUrl = route.bookUrl,
-                inBookshelf = route.inBookshelf,
-                chapterChanged = route.chapterChanged,
-                openRequestId = route.openRequestId,
-                viewModel = mangaViewModel,
-                onOpenMangaTranslationSettings = { pushRoute(MainRouteSettingsManga(openTranslation = true)) },
-                onOpenToc = { bookUrl, page -> onNavigateToRoute(MainRouteToc(bookUrl, page)) },
-                restoreSystemBarsVisible = configuration.appShell.showStatusBar,
-                sharedTransitionScope = sharedTransitionScope.takeIf {
-                    configuration.appShell.readerSharedElementEnabled
-                },
-                animatedVisibilityScope = LocalNavAnimatedContentScope.current,
-                sharedCoverKey = route.sharedCoverKey,
-                isTopRoute = backStack.lastOrNull() == route,
-                onFinish = {
-                    MainNavigator.navigateBack(
-                        this@mainEntryProvider,
-                        backStack,
-                        navRouteTracker,
-                        fromRoute = route,
-                    )
-                },
-                onOpenBookInfo = { name, author, bookUrl ->
-                    onNavigateToRoute(
-                        MainRouteBookInfo(
-                            name, author, bookUrl,
-                            openRequestId = System.nanoTime(),
-                        )
-                    )
-                },
-                onOpenSourceLogin = { sourceUrl ->
-                    onNavigateToRoute(MainRouteSourceLogin(SourceLoginType.BookSource, sourceUrl))
-                },
-                onOpenSourceEdit = { sourceUrl ->
-                    onNavigateToRoute(MainRouteBookSourceEdit(sourceUrl))
-                },
-                onOpenWebView = { title, url, sourceOrigin, sourceName, sourceType ->
-                    onNavigateToRoute(
-                        MainRouteWebView(title, url, sourceOrigin, sourceName, sourceType)
-                    )
-                },
-            )
-        }
     }
 
     entry<MainRouteVideoPlay> { route ->
@@ -1551,9 +1440,6 @@ fun MainActivity.mainEntryProvider(
                             parent,
                             resultCode == Activity.RESULT_OK
                         )
-                    } else if (parent is MainRouteReadManga && resultCode == Activity.RESULT_OK) {
-                        navRouteTracker.reportBookPageResult(parent, BookPageResult.BookDeleted)
-                    }
                 }
                 popped
             },
@@ -1586,17 +1472,6 @@ fun MainActivity.mainEntryProvider(
                     bookUrl = it.bookUrl, recoveredChapter = it.target, recoveredDigest = it.digest,
                     chapterIndex = it.target.index, chapterPos = 0, chapterChanged = true,
                 ))
-            },
-            onOpenMangaReader = { bookUrl, inBookshelf, chapterChanged ->
-                onNavigateToRoute(
-                    MainRouteReadManga(
-                        bookUrl = bookUrl,
-                        inBookshelf = inBookshelf,
-                        chapterChanged = chapterChanged,
-                        openRequestId = System.nanoTime(),
-                        sharedCoverKey = route.sharedCoverKey ?: bookCoverSharedElementKey(bookUrl),
-                    )
-                )
             },
             onOpenAudioPlay = { bookUrl, inBookshelf ->
                 onNavigateToRoute(
@@ -2199,7 +2074,6 @@ internal fun MainActivity.AudioPlayerMorphOverlay(
 private fun MainEntryNavigation.SettingsDestinationContent(
     page: SettingsSearchPage,
     onNavigateBack: () -> Unit,
-    startAtMangaTranslation: Boolean = false,
     useNavigationRail: Boolean = false,
 ) {
     when (page) {
@@ -2216,16 +2090,6 @@ private fun MainEntryNavigation.SettingsDestinationContent(
         }
         SettingsSearchPage.Other -> {
             OtherConfigRouteScreen(onBackClick = { onNavigateBack() })
-        }
-        SettingsSearchPage.Manga -> {
-            val translationViewModel: MangaTranslationViewModel = koinViewModel(key = "manga-settings-translation")
-            val translation by translationViewModel.uiState.collectAsStateWithLifecycle()
-            LaunchedEffect(translationViewModel) { translationViewModel.onIntent(MangaTranslationIntent.BindGlobal) }
-            MangaConfigRouteScreen(onBackClick = { onNavigateBack() },
-                onOpenAiSettings = { pushRoute(MainRouteSettingsAi) },
-                translationContent = { MangaTranslationGlobalSettingsContent(translation, translationViewModel::onIntent) },
-                startAtTranslation = startAtMangaTranslation, translationReady = translation.loaded,
-                onOpenCacheSettings = { pushRoute(MainRouteSettingsDownloadCache) })
         }
         SettingsSearchPage.ReadAloud -> {
             MultiRoleRuleRouteScreen(

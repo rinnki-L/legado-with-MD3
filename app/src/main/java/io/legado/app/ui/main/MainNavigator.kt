@@ -5,7 +5,6 @@ import android.content.Intent
 import androidx.navigation3.runtime.NavKey
 import io.legado.app.data.entities.Book
 import io.legado.app.feature.reader.platform.ReaderPerfTrace
-import io.legado.app.help.book.isLocalManga
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.rss.article.MainRouteRssSort
 import io.legado.app.ui.rss.read.MainRouteRssRead
@@ -46,30 +45,6 @@ object MainNavigator {
         navigateToRouteInternal(backStack, route, tracker, resetToHome)
     }
 
-    internal fun redirectLocalManga(
-        backStack: MutableList<NavKey>,
-        route: MainRouteReadBook,
-        book: Book?,
-        tracker: MainNavRouteTracker? = null,
-    ): Boolean {
-        if (book == null || !book.isLocalManga || backStack.lastOrNull() != route) return false
-        val mangaRoute = MainRouteReadManga(
-            bookUrl = book.bookUrl,
-            inBookshelf = route.inBookshelf,
-            chapterChanged = route.chapterChanged,
-            openRequestId = System.nanoTime(),
-            sharedCoverKey = route.sharedCoverKey,
-        )
-        if (backStack.any { it is MainRouteReadManga }) {
-            backStack.removeAt(backStack.lastIndex)
-            navigateToRoute(backStack, mangaRoute, tracker)
-        } else {
-            backStack[backStack.lastIndex] = mangaRoute
-            tracker?.onBackStackChanged(backStack)
-        }
-        return true
-    }
-
     private fun navigateToRouteInternal(
         backStack: MutableList<NavKey>,
         route: NavKey,
@@ -92,17 +67,6 @@ object MainNavigator {
                 while (backStack.lastIndex > readerIndex) backStack.removeAt(backStack.lastIndex)
                 if (route.chapterChanged) backStack[readerIndex] = route
                 tracker?.onBackStackChanged(backStack)
-                return
-            }
-        }
-
-        if (route is MainRouteReadManga) {
-            val existingReaderIndex = backStack.indexOfLast { it is MainRouteReadManga }
-            if (existingReaderIndex >= 0) {
-                while (backStack.lastIndex > existingReaderIndex) {
-                    backStack.removeAt(backStack.lastIndex)
-                }
-                backStack[existingReaderIndex] = route
                 return
             }
         }
@@ -163,8 +127,7 @@ object MainNavigator {
                 if (
                     currentRoute == MainRouteSettingsAi ||
                     currentRoute == MainRouteHome ||
-                    currentRoute is MainRouteReadBook ||
-                    currentRoute is MainRouteReadManga
+                    currentRoute is MainRouteReadBook
                 ) {
                     backStack.add(route)
                 } else {
@@ -178,7 +141,6 @@ object MainNavigator {
 
             MainRouteSettingsOther,
             MainRouteSettingsRead,
-            is MainRouteSettingsManga,
             MainRouteSettingsCover,
             MainRouteSettingsTheme,
             MainRouteSettingsBackup,
@@ -202,8 +164,7 @@ object MainNavigator {
             MainRouteImportRemote,
             is MainRouteCache,
             MainRouteBookCacheManage,
-            is MainRouteReadBook,
-            is MainRouteReadManga -> {
+            is MainRouteReadBook -> {
                 if (
                     currentRoute == MainRouteHome ||
                     currentRoute is MainRouteBookInfo
@@ -284,7 +245,6 @@ object MainNavigator {
                     currentRoute is MainRouteBookInfo ||
                     currentRoute is MainRouteCache ||
                     currentRoute is MainRouteReadBook ||
-                    currentRoute is MainRouteReadManga ||
                     currentRoute is MainRouteAiChat
                 ) {
                     backStack.add(route)
@@ -317,8 +277,7 @@ object MainNavigator {
                     currentRoute is MainRouteBookKnowledgeDetail ||
                     currentRoute is MainRouteBookEventList ||
                     currentRoute is MainRouteBookEventDetail ||
-                    currentRoute is MainRouteReadBook ||
-                    currentRoute is MainRouteReadManga
+                    currentRoute is MainRouteReadBook
                 ) {
                     backStack.add(route)
                 } else {
@@ -432,8 +391,7 @@ object MainNavigator {
                     currentRoute == MainRouteHome ||
                     currentRoute is MainRouteToc ||
                     currentRoute is MainRouteTxtTocRulePreview ||
-                    currentRoute is MainRouteReadBook ||
-                    currentRoute is MainRouteReadManga
+                    currentRoute is MainRouteReadBook
                 ) {
                     backStack.add(route)
                 } else {
@@ -586,7 +544,6 @@ object MainNavigator {
             MainRouteConst.ROUTE_SETTINGS -> MainRouteSettings
             MainRouteConst.ROUTE_SETTINGS_OTHER -> MainRouteSettingsOther
             MainRouteConst.ROUTE_SETTINGS_READ -> MainRouteSettingsRead
-            MainRouteConst.ROUTE_SETTINGS_MANGA -> MainRouteSettingsManga()
             MainRouteConst.ROUTE_SETTINGS_COVER -> MainRouteSettingsCover
             MainRouteConst.ROUTE_SETTINGS_THEME -> MainRouteSettingsTheme
             MainRouteConst.ROUTE_SETTINGS_BACKUP -> MainRouteSettingsBackup
@@ -616,15 +573,6 @@ object MainNavigator {
                     MainIntent.EXTRA_CHAPTER_CHANGED,
                     false
                 ) == true,
-            )
-            MainRouteConst.ROUTE_READ_MANGA -> MainRouteReadManga(
-                bookUrl = intent?.getStringExtra(MainIntent.EXTRA_BOOK_URL),
-                inBookshelf = intent?.getBooleanExtra(MainIntent.EXTRA_IN_BOOKSHELF, true) != false,
-                chapterChanged = intent?.getBooleanExtra(
-                    MainIntent.EXTRA_CHAPTER_CHANGED,
-                    false,
-                ) == true,
-                openRequestId = System.nanoTime(),
             )
             MainRouteConst.ROUTE_AUDIO_PLAY -> MainRouteAudioPlay(
                 bookUrl = intent?.getStringExtra(MainIntent.EXTRA_BOOK_URL),

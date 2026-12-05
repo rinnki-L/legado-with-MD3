@@ -25,15 +25,14 @@ class LegadoDataUrlLoader : ModelLoader<String, InputStream> {
         height: Int,
         options: Options
     ): ModelLoader.LoadData<InputStream>? {
-        if (options.get(OkHttpModelLoader.mangaOption) == false) {
-            return null
-        }
+        // data: 内联图统一由 Coil 处理
+        return null
         return ModelLoader.LoadData(
             ObjectKey(model),
             LegadoDataUrlFetcher(
                 model = model,
                 sourceOrigin = options.get(OkHttpModelLoader.sourceOriginOption),
-                bookUrl = options.get(OkHttpModelLoader.mangaBookUrlOption),
+                bookUrl = null,
             ),
         )
     }

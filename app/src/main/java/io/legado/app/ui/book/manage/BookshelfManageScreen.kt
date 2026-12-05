@@ -78,7 +78,6 @@ import io.legado.app.domain.usecase.ChangeSourceMigrationOptions
 import io.legado.app.help.book.getExportFileName
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isImage
-import io.legado.app.domain.model.manga.MangaExportFormat
 import io.legado.app.feature.bookexport.BookExportOptions
 import io.legado.app.help.book.tryParesExportFileName
 import io.legado.app.service.ExportBookService
@@ -1167,25 +1166,6 @@ private fun BookshelfManageScreen(
                 }
             } else {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    if (exportSheetBooks.any { it.isImage }) {
-                        TinyDropdownSettingItem(
-                            title = stringResource(R.string.feature_manga_export_format),
-                            selectedValue = state.exportConfig.mangaExportFormat.value,
-                            displayEntries = arrayOf(
-                                stringResource(R.string.feature_manga_export_folder),
-                                stringResource(R.string.feature_manga_export_cbz),
-                            ),
-                            entryValues = arrayOf(MangaExportFormat.Folder.value, MangaExportFormat.Cbz.value),
-                            onValueChange = { value ->
-                                viewModel.dispatch(BookshelfManageScreenIntent.SetMangaExportFormat(MangaExportFormat.fromValue(value)))
-                            },
-                        )
-                        AppText(
-                            text = stringResource(R.string.feature_manga_export_cached_only),
-                            style = LegadoTheme.typography.bodySmall,
-                            modifier = Modifier.padding(vertical = 8.dp),
-                        )
-                    }
                     AppText(
                         text = "本次导出（${exportSheetBooks.size} 本）",
                         style = LegadoTheme.typography.titleSmallEmphasized,

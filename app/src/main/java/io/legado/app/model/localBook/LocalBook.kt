@@ -34,7 +34,6 @@ import io.legado.app.help.book.getLocalUri
 import io.legado.app.help.book.getRemoteUrl
 import io.legado.app.help.book.isArchive
 import io.legado.app.help.book.isEpub
-import io.legado.app.help.book.isLocalManga
 import io.legado.app.help.book.isMarkdown
 import io.legado.app.help.book.isMobi
 import io.legado.app.help.book.isPdf
@@ -122,12 +121,7 @@ object LocalBook {
         return kotlin.runCatching {
             val uri = book.bookUrl.toUri()
             if (uri.isContentScheme()) {
-                val modified = DocumentFile.fromSingleUri(appCtx, uri)?.lastModified() ?: 0L
-                if (modified != 0L || !book.isLocalManga || book.isLocalMangaArchive) {
-                    return@runCatching modified
-                }
-                val readable = readableMangaDirectoryUri(uri)
-                return@runCatching DocumentFile.fromSingleUri(appCtx, readable)?.lastModified() ?: 0L
+                return@runCatching DocumentFile.fromSingleUri(appCtx, uri)?.lastModified() ?: 0L
             }
             val file = File(uri.path!!)
             if (file.exists()) {
@@ -139,13 +133,7 @@ object LocalBook {
 
     @Throws(TocEmptyException::class)
     fun getChapterList(book: Book): ArrayList<BookChapter> {
-        if (book.isLocalManga) {
-            // 目录重建同样是一次书本初始化：历史导入的 CBZ 在这里补生成封面。
-            LocalMangaFiles.upBookCover(book)
-        }
         val chapters = when {
-            book.isLocalManga -> LocalMangaFiles.chapters(book)
-
             book.isEpub -> {
                 EpubFile.getChapterList(book)
             }
@@ -200,7 +188,6 @@ object LocalBook {
     }
 
     fun getContent(book: Book, chapter: BookChapter): String? {
-        if (book.isLocalManga) return null
         val content = try {
             when {
                 book.isEpub -> {
@@ -311,17 +298,12 @@ object LocalBook {
 
     private fun importSingleFile(
         input: FileDoc,
-        comicArchive: Boolean = false,
         newExport: NewExport? = null,
     ): Book {
         if (input.size == 0L) throw EmptyFileException("Unexpected empty File")
         val (fileName, _, _, updateTime) = input
         val bookUrl = input.toString()
-        val type = if (comicArchive) {
-            BookType.local or BookType.image or BookType.archive
-        } else {
-            BookType.local or BookType.text
-        }
+        val type = BookType.local or BookType.text
         var book = appDb.bookDao.getBook(bookUrl)
         if (newExport != null && (book != null || appDb.bookDao.hasFile(fileName))) {
             throw java.io.IOException("Exported file conflicts with an existing local book")
@@ -331,7 +313,7 @@ object LocalBook {
             // 直接 insert 会再裂出一条同名书，应先把它接回这次导入的文件。
             val reusableBook = if (newExport == null) findReusableStaleLocalBook(bookUrl, fileName) else null
             if (reusableBook != null) {
-                return rebindLocalBook(reusableBook, bookUrl, fileName, type.takeIf { comicArchive })
+                return rebindLocalBook(reusableBook, bookUrl, fileName, null)
             }
             // The recovery TXT exporter already knows these fields; the file name may be truncated or numbered.
             val nameAuthor = newExport?.knownNameAuthor ?: analyzeNameAuthor(fileName)
@@ -351,7 +333,6 @@ object LocalBook {
             if (newExport == null) appDb.bookDao.insert(book) else appDb.bookDao.insertNewLocalBook(book)
         } else {
             deleteBook(book, false)
-            if (comicArchive) book.type = type
             upBookInfo(book)
             book.upKind()
             // 触发 isLocalModified
@@ -426,37 +407,8 @@ object LocalBook {
         return reboundBook
     }
 
-    fun importMangaDirectory(directory: FileDoc): Book {
-        require(directory.isDir) { "Expected a directory" }
-        val bookUrl = directory.toString()
-        val existing = appDb.bookDao.getBook(bookUrl)
-        val book = existing ?: Book(
-            type = BookType.local or BookType.image,
-            bookUrl = bookUrl,
-            name = directory.name,
-            author = "",
-            originName = directory.name,
-            origin = BookType.localTag,
-            latestChapterTime = directory.lastModified,
-            order = appDb.bookDao.minOrder - 1,
-        )
-        book.type = BookType.local or BookType.image
-        book.origin = BookType.localTag
-        book.originName = directory.name
-        book.latestChapterTime = directory.lastModified
-        book.upKind()
-        if (existing == null) appDb.bookDao.insert(book) else {
-            appDb.bookChapterDao.delByBook(bookUrl)
-            appDb.bookDao.update(book)
-        }
-        // 原地覆盖图片不改变目录时间；移出书架后再导入同一目录同样可能沿用旧校验戳
-        LocalBookMetricInvalidation.notifyChanged(bookUrl)
-        return book
-    }
-
     fun upBookInfo(book: Book) {
         when {
-            book.isLocalManga -> LocalMangaFiles.upBookCover(book)
             book.isEpub -> EpubFile.upBookInfo(book)
             book.isUmd -> UmdFile.upBookInfo(book)
             book.isPdf -> PdfFile.upBookInfo(book)
@@ -492,11 +444,7 @@ object LocalBook {
     fun importFiles(uri: Uri): List<Book> {
         val fileDoc = FileDoc.fromUri(uri, false)
         if (!ArchiveUtils.isArchive(fileDoc.name)) return listOf(importSingleFile(fileDoc))
-        return if (LocalMangaFiles.isMangaArchive(fileDoc)) {
-            listOf(importSingleFile(fileDoc, comicArchive = true))
-        } else {
-            importArchiveFile(uri) { it.matches(AppPattern.bookFileRegex) }
-        }
+        return importArchiveFile(uri) { it.matches(AppPattern.bookFileRegex) }
     }
 
     /**

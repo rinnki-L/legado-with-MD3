@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.script.rhino.runScriptWithContext
 import io.legado.app.R
+import io.legado.app.help.book.isImage
 import io.legado.app.domain.model.RecoveryReaderRequest
 import io.legado.app.feature.orphanrecovery.OrphanRecoveryIntent
 import io.legado.app.feature.orphanrecovery.OrphanRecoveryHost
@@ -33,7 +34,6 @@ import io.legado.app.constant.AppLog
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isVideo
-import io.legado.app.help.book.shouldOpenMangaReader
 import io.legado.app.help.security.BiometricUnlockLauncher
 import io.legado.app.model.SourceCallBack
 import io.legado.app.ui.login.SourceLoginJsExtensions
@@ -69,7 +69,6 @@ fun BookInfoRouteScreen(
     onOpenInfoEdit: (String) -> Unit,
     onOpenReader: (bookUrl: String, inBookshelf: Boolean, chapterChanged: Boolean) -> Unit = { _, _, _ -> },
     onOpenRecoveredChapter: (RecoveryReaderRequest) -> Unit = {},
-    onOpenMangaReader: (bookUrl: String, inBookshelf: Boolean, chapterChanged: Boolean) -> Unit = { _, _, _ -> },
     onOpenAudioPlay: (bookUrl: String, inBookshelf: Boolean) -> Unit = { _, _ -> },
     onOpenVideoPlayer: (bookUrl: String, inBookshelf: Boolean) -> Unit = { _, _ -> },
     onNavigateToBookInfo: (name: String?, author: String?, bookUrl: String, origin: String?, coverPath: String?) -> Unit = { _, _, _, _, _ -> },
@@ -91,7 +90,6 @@ fun BookInfoRouteScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val recoveryModel: OrphanRecoveryViewModel = koinViewModel(key = "cache-recovery:$bookUrl")
     val recovery by recoveryModel.uiState.collectAsStateWithLifecycle()
-    val showMangaUi by rememberUpdatedState(uiState.showMangaUi)
     // 资源串在 composable 作用域内解析，避免 LocalContext.current.getString 拿到过期值
     val unlockTitle = stringResource(R.string.private_unlock_title)
     val unlockSubtitle = stringResource(R.string.private_unlock_subtitle)
@@ -158,13 +156,7 @@ fun BookInfoRouteScreen(
                             effect.inBookshelf
                         )
 
-                        effect.book.shouldOpenMangaReader(showMangaUi) -> {
-                            onOpenMangaReader(
-                                effect.book.bookUrl,
-                                effect.inBookshelf,
-                                effect.chapterChanged,
-                            )
-                        }
+                        effect.book.isImage -> context.toastOnUi(R.string.unsupported_image_book)
 
                         else -> onOpenReader(
                             effect.book.bookUrl,

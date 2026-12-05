@@ -14,15 +14,12 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import io.legado.app.R
 import io.legado.app.data.entities.Book
-import io.legado.app.domain.gateway.MangaSettingsGateway
 import io.legado.app.help.book.isAudio
+import io.legado.app.help.book.isImage
 import io.legado.app.help.book.isVideo
-import io.legado.app.help.book.shouldOpenMangaReader
 import io.legado.app.ui.main.MainActivity
+import io.legado.app.utils.toastOnUi
 import org.koin.core.context.GlobalContext
-
-private val mangaSettingsGateway
-    get() = GlobalContext.get().get<MangaSettingsGateway>()
 
 inline fun <reified T : DialogFragment> Fragment.showDialogFragment(
     arguments: Bundle.() -> Unit = {}
@@ -56,17 +53,17 @@ fun Fragment.startActivityForBook(
     book: Book,
     configIntent: Intent.() -> Unit = {},
 ) {
-    val openMangaReader = book.shouldOpenMangaReader(mangaSettingsGateway.currentSettings.showMangaUi)
+    if (book.isImage) {
+        requireContext().toastOnUi(R.string.unsupported_image_book)
+        return
+    }
     val intent = when {
         book.isVideo -> MainActivity.createVideoPlayIntent(requireActivity(), book.bookUrl)
         book.isAudio -> MainActivity.createAudioPlayIntent(requireActivity(), book.bookUrl)
-        openMangaReader ->
-            MainActivity.createReadMangaIntent(requireActivity(), book.bookUrl)
-
         else -> MainActivity.createReadBookIntent(requireActivity(), book.bookUrl)
     }
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (book.isAudio || openMangaReader) {
+    if (book.isAudio) {
         intent.putExtra("bookUrl", book.bookUrl)
     }
     intent.apply(configIntent)

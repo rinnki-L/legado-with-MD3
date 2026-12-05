@@ -388,8 +388,8 @@ abstract class AppDatabase : RoomDatabase() {
                 @Language("sql")
                 val insertBookGroupMangaSql = """
                     insert into book_groups(groupId, groupName, 'order', show) 
-                    select ${BookGroup.IdManga}, '漫画', -25, 0
-                    where not exists (select * from book_groups where groupId = ${BookGroup.IdManga})
+                    select -7, '漫画', -25, 0
+                    where not exists (select * from book_groups where groupId = -7)
                 """.trimIndent()
                 db.execSQL(insertBookGroupMangaSql)
                 @Language("sql")

@@ -23,7 +23,6 @@ import io.legado.app.help.AppWebDav
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
-import io.legado.app.help.book.isLocalManga
 import io.legado.app.help.globalExecutor
 import io.legado.app.help.readaloud.cast.BgmSceneStore
 import io.legado.app.help.readaloud.cast.CastAssignmentStore
@@ -135,9 +134,6 @@ class ReadAloudBookSession : KoinComponent {
     suspend fun prepareChapter(request: Snapshot, cachedContent: String? = null): Snapshot = withContext(Dispatchers.IO) {
         if (request.input != null && request.pagination != null) return@withContext request
         val book = requireNotNull(request.book) { "没有朗读书籍" }
-        if (book.isLocalManga) {
-            throw NoStackTraceException(appCtx.getString(R.string.local_manga_requires_reader))
-        }
         val chapter = request.input?.chapter ?: requireNotNull(appDb.bookChapterDao.getChapter(book.bookUrl, request.chapterIndex)) {
             "朗读章节不存在"
         }

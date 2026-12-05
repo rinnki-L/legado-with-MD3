@@ -5,4 +5,3 @@ package io.legado.app.exception
  */
 open class TocEmptyException(msg: String) : NoStackTraceException(msg)
 
-internal class LocalMangaDirectoryEmptyException(msg: String) : TocEmptyException(msg)

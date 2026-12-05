@@ -1,26 +1,19 @@
 package io.legado.app.model.localBook
 
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import splitties.init.appCtx
 import java.io.File
-import java.io.FileNotFoundException
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
 
-internal suspend fun localBookFileSize(bookUrl: String, mayBeMangaDirectory: Boolean): Long? = try {
+internal suspend fun localBookFileSize(bookUrl: String): Long? = try {
     if (bookUrl.startsWith("content://")) {
-        contentByteSize(bookUrl.toUri(), mayBeMangaDirectory)
+        contentByteSize(bookUrl.toUri())
     } else {
-        val file = localFile(bookUrl)
-        if (mayBeMangaDirectory && file.isDirectory) {
-            LocalMangaFiles.directoryByteSize(file)
-        } else {
-            localFileByteSize(file)
-        }
+        localFileByteSize(localFile(bookUrl))
     }
 } catch (cancelled: CancellationException) {
     throw cancelled
@@ -34,30 +27,8 @@ internal fun localFileByteSize(file: File): Long? {
     return attributes.size().takeIf { attributes.isRegularFile }
 }
 
-private suspend fun contentByteSize(uri: Uri, mayBeMangaDirectory: Boolean): Long? {
+private suspend fun contentByteSize(uri: Uri): Long? {
     val resolver = appCtx.contentResolver
-    if (mayBeMangaDirectory) {
-        val isTree = DocumentsContract.isTreeUri(uri)
-        val isTreeRoot = isTree && uri.pathSegments.size == 2
-        val mimeType = if (isTreeRoot) DocumentsContract.Document.MIME_TYPE_DIR else {
-            try {
-                resolver.getType(uri)
-            } catch (_: SecurityException) {
-                null
-            }
-        }
-        val directory = when {
-            mimeType == DocumentsContract.Document.MIME_TYPE_DIR -> readableMangaDirectoryUri(uri)
-            mimeType == null && isTree -> try {
-                readableMangaDirectoryUri(uri)
-            } catch (_: FileNotFoundException) {
-                null
-            }
-            else -> null
-        }
-        if (directory != null) return LocalMangaFiles.directoryByteSize(directory)
-    }
-
     val metadataSize = try {
         resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
             val column = cursor.getColumnIndex(OpenableColumns.SIZE)

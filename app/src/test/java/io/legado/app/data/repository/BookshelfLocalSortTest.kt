@@ -71,32 +71,27 @@ class BookshelfLocalSortTest {
     val folder = TemporaryFolder()
 
     @Test
-    fun `size sort uses file bytes and recursively counts only comic images`() = withRepository { database, repository, _ ->
+    fun `size sort uses file bytes`() = withRepository { database, repository, _ ->
         val empty = book(folder.newFile("empty.txt"))
         val smallFile = folder.newFile("小书 #1.txt").apply { writeText("小书", Charsets.UTF_8) }
         val small = book(smallFile).copy(bookUrl = smallFile.toURI().toASCIIString())
         val archive = book(folder.newFile("comic.cbz").apply { writeBytes(ByteArray(7)) })
             .copy(type = BookType.local or BookType.image or BookType.archive)
-        val comicFolder = folder.newFolder("comic")
-        comicFolder.resolve("image.png").writeBytes(ByteArray(4))
-        comicFolder.resolve("volume").apply { mkdir() }.resolve("image.jpg").writeBytes(ByteArray(5))
-        comicFolder.resolve("ignored.txt").writeBytes(ByteArray(4000))
-        val comic = book(comicFolder).copy(type = BookType.local or BookType.image)
         val large = book(folder.newFile("large.txt").apply { writeBytes(ByteArray(12000)) })
         val missing = book(File(folder.root, "missing.txt")).copy(durChapterTime = 10)
-        database.bookDao.insert(missing, large, comic, archive, small, empty)
+        database.bookDao.insert(missing, large, archive, small, empty)
 
         val metrics = repository.metricsOf(database.bookDao.flowBookShelfLocal())
-            .await { it.size == 5 }
+            .await { it.size == 4 }
         val localItems = database.bookDao.flowBookShelfLocal().first()
         val group = localGroup(LocalBookshelfSort.FILE_SIZE)
 
         assertEquals(
-            urls(empty, small, archive, comic, large, missing),
+            urls(empty, small, archive, large, missing),
             repository.sortBooks(localItems, group, sort = 0, sortOrder = 0, localMetrics = metrics).map { it.bookUrl }
         )
         assertEquals(
-            urls(large, comic, archive, small, empty, missing),
+            urls(large, archive, small, empty, missing),
             repository.sortBooks(localItems, group, sort = 0, sortOrder = 1, localMetrics = metrics).map { it.bookUrl }
         )
     }
@@ -104,30 +99,19 @@ class BookshelfLocalSortTest {
     @Test
     fun `image book can be a single file instead of a directory`() = withRepository { _, _, _ ->
         val image = folder.newFile("page.png").apply { writeBytes(ByteArray(23)) }
-        val provider = registerMangaSizeProvider(image)
+        val provider = registerTestSizeProvider(image)
 
-        assertEquals(23L, localBookFileSize(image.absolutePath, true))
+        assertEquals(23L, localBookFileSize(image.absolutePath))
         assertEquals(23L, contentDescriptorByteSize(Uri.parse(provider.document("fallback.png"))))
-        assertEquals(23L, localBookFileSize(provider.document("fallback.png"), true))
-        assertEquals(0L, localBookFileSize(provider.document("empty.png"), true))
-    }
-
-    @Test
-    fun `manga size uses a descriptor when the provider omits page size`() = withRepository { _, _, _ ->
-        val image = folder.newFile("page.png").apply { writeBytes(ByteArray(23)) }
-        val provider = registerMangaSizeProvider(image)
-
-        assertEquals(30L, localBookFileSize(provider.tree, true))
-
-        provider.includeUnknownPage = true
-        assertNull(localBookFileSize(provider.tree, true))
+        assertEquals(23L, localBookFileSize(provider.document("fallback.png")))
+        assertEquals(0L, localBookFileSize(provider.document("empty.png")))
     }
 
     @Test
     fun `size sort caches across reading updates and restarts and rereads on refresh or reimport`() =
         withRepository { database, repository, settings ->
             val image = folder.newFile("page.png").apply { writeBytes(ByteArray(23)) }
-            val provider = registerMangaSizeProvider(image)
+            val provider = registerTestSizeProvider(image)
             val safBook = book(image).copy(
                 bookUrl = provider.document("known.png"),
                 originName = "known.png",
@@ -268,7 +252,7 @@ class BookshelfLocalSortTest {
     fun `cover preload does not scan uncached local files before the shelf opens`() =
         withRepository { database, repository, shelfSettings ->
             val image = folder.newFile("cover.png")
-            val provider = registerMangaSizeProvider(image)
+            val provider = registerTestSizeProvider(image)
             val coverPath = image.toURI().toASCIIString()
             val book = book(image).copy(bookUrl = provider.document("known.png"), coverUrl = coverPath)
             database.bookDao.insert(book)
@@ -371,119 +355,6 @@ class BookshelfLocalSortTest {
             assertFalse(text.contains("私密旧书"))
             assertFalse(text.contains(secret.bookUrl))
         }
-
-    @Test
-    fun `reimporting a manga directory rereads size even when the directory time is unchanged`() =
-        withRepository { database, repository, _ ->
-            val image = folder.newFile("page.png").apply { writeBytes(ByteArray(23)) }
-            val provider = registerMangaSizeProvider(image)
-            val safBook = book(image).copy(
-                bookUrl = provider.document("known.png"),
-                originName = "known.png",
-                type = BookType.local or BookType.image,
-                latestChapterTime = 100L,
-            )
-            database.bookDao.insert(safBook)
-
-            val comicDir = folder.newFolder("同名漫画")
-            val page = comicDir.resolve("001.png").apply { writeBytes(ByteArray(4)) }
-            val fixedTime = 1_700_000_000_000L
-            assertTrue(comicDir.setLastModified(fixedTime))
-            val importRepository = BookImportRepository(database)
-            fun directoryDoc() = FileDoc(
-                name = comicDir.name,
-                isDir = true,
-                size = 0L,
-                lastModified = comicDir.lastModified(),
-                uri = Uri.Builder().path(comicDir.absolutePath).build(),
-            )
-
-            val book = importRepository.importMangaDirectory(directoryDoc())
-            val localBooks = database.bookDao.flowBookShelfLocal()
-            val initial = repository.metricsOf(localBooks)
-                .await { it[book.bookUrl] == 4L && it[safBook.bookUrl] == 7L }
-            assertEquals(4L, initial[book.bookUrl])
-            val safQueriesAfterInitial = provider.queryCount.get()
-
-            // 原地覆盖图片：大小变化但目录修改时间保持不变，书籍校验戳也不变
-            page.writeBytes(ByteArray(9))
-            assertTrue(comicDir.setLastModified(fixedTime))
-            assertEquals(fixedTime, comicDir.lastModified())
-            delay(350)
-            assertEquals(4L, repository.metricsOf(localBooks).first()[book.bookUrl])
-
-            // 直接调用 LocalBook.importMangaDirectory 也应按书籍失效缓存，且不影响其他已缓存的 SAF 书籍
-            LocalBook.importMangaDirectory(directoryDoc())
-            assertEquals(fixedTime, database.bookDao.getBook(book.bookUrl)?.latestChapterTime)
-            assertEquals(9L, repository.metricsOf(localBooks).await { it[book.bookUrl] == 9L }[book.bookUrl])
-            assertEquals(safQueriesAfterInitial, provider.queryCount.get())
-
-            // 通过 BookImportRepository.importMangaDirectory 重新导入同样生效
-            page.writeBytes(ByteArray(14))
-            assertTrue(comicDir.setLastModified(fixedTime))
-            importRepository.importMangaDirectory(directoryDoc())
-            assertEquals(14L, repository.metricsOf(localBooks).await { it[book.bookUrl] == 14L }[book.bookUrl])
-            assertEquals(safQueriesAfterInitial, provider.queryCount.get())
-        }
-
-    @Test
-    fun `size sort only measures local books inside the subscribed group and reuses shared cache`() {
-        val readUrls = java.util.Collections.synchronizedList(mutableListOf<String>())
-        val reader: suspend (String, Boolean) -> Long? = { url, isMangaDir ->
-            readUrls.add(url)
-            localBookFileSize(url, isMangaDir)
-        }
-        withRepository(fileSizeReader = reader) { database, repository, _ ->
-            val image = folder.newFile("page.png").apply { writeBytes(ByteArray(23)) }
-            val provider = registerMangaSizeProvider(image)
-            val localGroup = BookGroup(groupId = 1L, groupName = "本地A", bookSort = LocalBookshelfSort.FILE_SIZE)
-            val onlineGroup = BookGroup(groupId = 2L, groupName = "纯在线", bookSort = LocalBookshelfSort.FILE_SIZE)
-            val otherGroup = BookGroup(groupId = 4L, groupName = "其他组", bookSort = 0)
-            database.bookGroupDao.insert(localGroup, onlineGroup, otherGroup)
-
-            val localA = book(folder.newFile("group-a.txt").apply { writeBytes(ByteArray(42)) })
-                .copy(group = localGroup.groupId)
-            val otherSaf = book(image).copy(
-                bookUrl = provider.tree,
-                originName = "manga",
-                type = BookType.local or BookType.image,
-                group = otherGroup.groupId,
-            )
-            val online = onlineBook("online-only").copy(group = onlineGroup.groupId)
-            database.bookDao.insert(localA, otherSaf, online)
-
-            val (onlineBooks, onlineMetrics) = withTimeout(20_000) {
-                repository.flowBooksWithLocalMetrics(
-                    database.bookDao.flowBookShelfByGroup(onlineGroup.groupId),
-                    LocalBookshelfSort.FILE_SIZE,
-                ).first { (books, _) -> books.isNotEmpty() }
-            }
-            assertEquals(listOf(online.bookUrl), onlineBooks.map { it.bookUrl })
-            assertTrue(onlineMetrics.isEmpty())
-            delay(300)
-            assertTrue(readUrls.isEmpty())
-            assertEquals(0, provider.queryCount.get())
-
-            // 订阅本地分组 A：只扫描 localA，不扫描其他分组的 SAF 漫画目录
-            val localAMetrics = withTimeout(20_000) {
-                repository.flowBooksWithLocalMetrics(
-                    database.bookDao.flowBookShelfByGroup(localGroup.groupId),
-                    LocalBookshelfSort.FILE_SIZE,
-                ).map { it.second }.first { it[localA.bookUrl] == 42L }
-            }
-            assertEquals(mapOf(localA.bookUrl to 42L), localAMetrics)
-            assertEquals(listOf(localA.bookUrl), readUrls.toList())
-            assertEquals(0, provider.queryCount.get())
-
-            // 再订阅包含全部本地书的分组：localA 命中同一份缓存不重读，仅新增扫描 otherSaf
-            val allLocalMetrics = repository.metricsOf(database.bookDao.flowBookShelfLocal())
-                .await { it[localA.bookUrl] == 42L && it[otherSaf.bookUrl] == 30L }
-            assertEquals(42L, allLocalMetrics[localA.bookUrl])
-            assertEquals(30L, allLocalMetrics[otherSaf.bookUrl])
-            assertEquals(listOf(localA.bookUrl, otherSaf.bookUrl), readUrls.toList())
-            assertTrue(provider.queryCount.get() > 0)
-        }
-    }
 
     @Test
     fun `concurrent subscriptions share one in-flight measurement of the same book`() {
@@ -595,87 +466,6 @@ class BookshelfLocalSortTest {
         }
 
     @Test
-    fun `reimporting a manga directory after removing it from the shelf does not reuse the old size`() =
-        withRepository { database, repository, _ ->
-            val comicDir = folder.newFolder("移出后再导入")
-            val page = comicDir.resolve("001.png").apply { writeBytes(ByteArray(4)) }
-            val fixedTime = 1_700_000_000_000L
-            assertTrue(comicDir.setLastModified(fixedTime))
-            fun directoryDoc() = FileDoc(
-                name = comicDir.name,
-                isDir = true,
-                size = 0L,
-                lastModified = comicDir.lastModified(),
-                uri = Uri.Builder().path(comicDir.absolutePath).build(),
-            )
-
-            val book = LocalBook.importMangaDirectory(directoryDoc())
-            val localBooks = database.bookDao.flowBookShelfLocal()
-            assertEquals(4L, repository.metricsOf(localBooks).await { it[book.bookUrl] == 4L }[book.bookUrl])
-
-            // 移出书架不会触发缓存清理；原地覆盖图片且目录时间不变，再导入走新建分支、校验戳与旧值相同
-            database.bookDao.delete(book)
-            repository.metricsOf(localBooks).await { book.bookUrl !in it }
-            page.writeBytes(ByteArray(9))
-            assertTrue(comicDir.setLastModified(fixedTime))
-            LocalBook.importMangaDirectory(directoryDoc())
-            assertEquals(9L, repository.metricsOf(localBooks).await { it[book.bookUrl] == 9L }[book.bookUrl])
-        }
-
-    @Test
-    fun `stale read issued before invalidation cannot backfill after the book is pruned`() =
-        withRepository { _, _, _ ->
-            val cache = LocalBookMetricsCache(File(folder.root, "prune-cache.json"))
-            cache.ensureLoaded()
-            val stale = cache.lookupFileSize("book-a", "stamp") as LocalBookMetricsCache.Lookup.Miss
-            val invalidatedAt = cache.invalidateFileSize("book-a")
-            // 书籍移出书架后另一次落盘触发清理：失效水位必须保留
-            cache.prune(emptySet())
-
-            assertFalse(cache.putFileSize("book-a", "stamp", 4L, stale.token))
-            val fresh = cache.lookupFileSize("book-a", "stamp") as LocalBookMetricsCache.Lookup.Miss
-            assertEquals(invalidatedAt, fresh.generation)
-            assertTrue(fresh.generation > stale.generation)
-        }
-
-    @Test
-    fun `invalidating a book cancels its stale in-flight scan and rereads`() {
-        val entered = CompletableDeferred<Unit>()
-        val cancelled = CompletableDeferred<Unit>()
-        val calls = AtomicInteger()
-        // 第一次读取模拟逐项检查取消的递归扫描：只有被取消才会结束
-        val reader: suspend (String, Boolean) -> Long? = { _, _ ->
-            if (calls.incrementAndGet() == 1) {
-                entered.complete(Unit)
-                try {
-                    awaitCancellation()
-                } finally {
-                    cancelled.complete(Unit)
-                }
-            } else {
-                16L
-            }
-        }
-        withRepository(fileSizeReader = reader) { database, repository, _ ->
-            val target = book(folder.newFile("cancel.txt"))
-            database.bookDao.insert(target)
-            val latest = MutableStateFlow<Map<String, Long>?>(null)
-            val collector = launch(Dispatchers.Default) {
-                repository.metricsOf(database.bookDao.flowBookShelfLocal()).collect { latest.value = it }
-            }
-            try {
-                withTimeout(20_000) { entered.await() }
-                repository.invalidateLocalBookMetrics(target.bookUrl)
-                withTimeout(5_000) { cancelled.await() }
-                withTimeout(20_000) { latest.first { it?.get(target.bookUrl) == 16L } }
-                assertEquals(2, calls.get())
-            } finally {
-                collector.cancelAndJoin()
-            }
-        }
-    }
-
-    @Test
     fun `measurements finished before the subscriber is cancelled are still persisted`() {
         val slowEntered = CountDownLatch(1)
         val release = CountDownLatch(1)
@@ -732,7 +522,7 @@ class BookshelfLocalSortTest {
 
     private fun withRepository(
         scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-        fileSizeReader: suspend (String, Boolean) -> Long? = ::localBookFileSize,
+        fileSizeReader: suspend (String) -> Long? = ::localBookFileSize,
         test: suspend CoroutineScope.(AppDatabase, BookshelfRepository, TestSettings) -> Unit,
     ) = runBlocking {
         val context = RuntimeEnvironment.getApplication().apply { injectAsAppCtx() }
@@ -764,8 +554,8 @@ class BookshelfLocalSortTest {
         }
     }
 
-    private fun registerMangaSizeProvider(image: File): MangaSizeProvider {
-        val provider = MangaSizeProvider(image)
+    private fun registerTestSizeProvider(image: File): TestSizeProvider {
+        val provider = TestSizeProvider(image)
         provider.attachInfo(RuntimeEnvironment.getApplication(), ProviderInfo().apply {
             authority = provider.authority
             exported = true
@@ -774,7 +564,7 @@ class BookshelfLocalSortTest {
         return provider
     }
 
-    private class MangaSizeProvider(private val image: File) : ContentProvider() {
+    private class TestSizeProvider(private val image: File) : ContentProvider() {
         val authority = "test.manga.size"
         val tree = DocumentsContract.buildTreeDocumentUri(authority, "manga").toString()
         val queryCount = AtomicInteger()

@@ -87,9 +87,6 @@ data object MainRouteSettingsOther : MainRoute
 data object MainRouteSettingsRead : MainRoute
 
 @Serializable
-data class MainRouteSettingsManga(val openTranslation: Boolean = false) : MainRoute
-
-@Serializable
 data object MainRouteSettingsCover : MainRoute
 
 @Serializable
@@ -182,16 +179,6 @@ data class MainRouteReadBook(
     val readAloud: Boolean = false,
     val inBookshelf: Boolean = true,
     val chapterChanged: Boolean = false,
-    val sharedCoverKey: String? = null,
-) : MainRoute
-
-@Serializable
-data class MainRouteReadManga(
-    val bookUrl: String? = null,
-    val inBookshelf: Boolean = true,
-    val chapterChanged: Boolean = false,
-    /** Distinguishes repeated open requests for the same book after an external TOC selection. */
-    val openRequestId: Long = 0L,
     val sharedCoverKey: String? = null,
 ) : MainRoute
 
@@ -384,7 +371,6 @@ object MainRouteConst {
     const val ROUTE_SETTINGS = "settings"
     const val ROUTE_SETTINGS_OTHER = "settings/other"
     const val ROUTE_SETTINGS_READ = "settings/read"
-    const val ROUTE_SETTINGS_MANGA = "settings/manga"
     const val ROUTE_SETTINGS_COVER = "settings/cover"
     const val ROUTE_SETTINGS_COVER_ALBUMS = "settings/cover/albums"
     const val ROUTE_SETTINGS_THEME = "settings/theme"
@@ -404,7 +390,6 @@ object MainRouteConst {
     const val ROUTE_CACHE = "cache"
     const val ROUTE_BOOK_CACHE_MANAGE = "book/cache/manage"
     const val ROUTE_READ_BOOK = "book/read"
-    const val ROUTE_READ_MANGA = "book/read/manga"
     const val ROUTE_AUDIO_PLAY = "book/read/audio"
     const val ROUTE_VIDEO_PLAY = "book/read/video"
     const val ROUTE_SEARCH = "search"

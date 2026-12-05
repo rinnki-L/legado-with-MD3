@@ -38,7 +38,7 @@ enum class AppProduct(val tag: String) {
     companion object {
         /** 资产名里的产品标记形如 `legado-<version>-core-arm64-v8a.apk`。 */
         val current: AppProduct
-            get() = if (io.legado.app.BuildConfig.MANGA_LOCAL_ENGINE) COMIC else CORE
+            get() = CORE
     }
 }
 

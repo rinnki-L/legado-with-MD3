@@ -9,7 +9,4 @@ data class LocalBookMetricTarget(
     val latestChapterTime: Long,
 ) {
     val isImage: Boolean get() = (type and BookType.image) > 0
-
-    val mayBeMangaDirectory: Boolean
-        get() = isImage && (type and BookType.archive) == 0
 }

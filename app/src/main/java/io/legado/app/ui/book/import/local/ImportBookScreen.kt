@@ -89,7 +89,6 @@ private fun ImportBookContent(
     onSelectFolder: () -> Unit,
     onSelectBookFiles: () -> Unit,
     onScanFolder: () -> Unit,
-    onImportCurrentFolderAsManga: () -> Unit,
     onImportFileName: () -> Unit,
     onSortChange: (Int) -> Unit,
     onNavigateBack: () -> Unit,
@@ -123,10 +122,6 @@ private fun ImportBookContent(
                 id = "import_book_actions",
                 actions = persistentListOf(
                     AppAction(
-                        "import_as_manga",
-                        stringResource(R.string.import_current_folder_as_manga),
-                    ),
-                    AppAction(
                         "sort_name",
                         stringResource(R.string.sort_by_name),
                         selected = state.sort == 0,
@@ -148,7 +143,6 @@ private fun ImportBookContent(
         ),
         onMenuAction = { id ->
             when (id) {
-                "import_as_manga" -> onImportCurrentFolderAsManga()
                 "sort_name" -> onSortChange(0)
                 "sort_size" -> onSortChange(1)
                 "sort_time" -> onSortChange(2)
@@ -395,9 +389,6 @@ fun ImportBookScreen(
         onSelectFolder = { onShowFolderPickerChange(true) },
         onSelectBookFiles = onSelectBookFiles,
         onScanFolder = { onIntent(ImportBookIntent.ScanFolder) },
-        onImportCurrentFolderAsManga = {
-            onIntent(ImportBookIntent.ImportCurrentFolderAsManga)
-        },
         onImportFileName = {
             onFileNameJsChange(state.fileNameRule)
             onShowImportFileNameDialogChange(true)
