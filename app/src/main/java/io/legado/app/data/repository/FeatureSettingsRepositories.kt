@@ -360,7 +360,7 @@ internal fun AppShellSettings.toPrefMap(): Map<String, Any?> = mapOf(
 )
 
 internal fun Preferences.toThemeSettings(): ThemeSettings = ThemeSettings(
-    appTheme = compatDsString(PreferKey.appTheme) ?: "0",
+    appTheme = compatDsString(PreferKey.appTheme) ?: "14",
     useMiuixMonet = compatDsBoolean(PreferKey.useMiuixMonet) ?: false,
     isPureBlack = compatDsBoolean(PreferKey.pureBlack) ?: false,
     paletteStyle = compatDsString(PreferKey.paletteStyle) ?: "tonalSpot",

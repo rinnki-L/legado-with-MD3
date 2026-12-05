@@ -85,6 +85,7 @@
 		<item>Band</item>
 		<item>Custom</item>
 		<item>Transparent</item>
+		<item>Paper &amp; Ink</item>
 	</string-array>
 
 	<string-array name="NavBarColors">

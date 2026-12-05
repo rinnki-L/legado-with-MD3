@@ -30,6 +30,7 @@ object ThemeResolver {
         "11" to AppThemeMode.Mujika,
         "12" to AppThemeMode.Custom,
         "13" to AppThemeMode.Transparent,
+        "14" to AppThemeMode.Paper,
     )
 
     private val materialPaletteStyles = mapOf(

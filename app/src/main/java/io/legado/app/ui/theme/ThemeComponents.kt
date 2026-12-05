@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.LruCache
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -26,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import io.legado.app.domain.model.settings.customColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -326,26 +328,42 @@ fun MaterialThemeWrapper(
     val themeSettings = LocalAppUiConfiguration.current.theme
     val darkTheme = themeColors.isDark
     val colorScheme = themeColors.colorScheme
-    
-    val materialTypography = remember(customFontFamily) {
+    val isPaperTheme = themeSettings.appTheme == "14"
+
+    val materialTypography = remember(customFontFamily, isPaperTheme) {
         val base = Typography()
-        if (customFontFamily != null) {
+        val font = customFontFamily ?: if (isPaperTheme) FontFamily.Serif else null
+        if (font != null) {
             base.copy(
-                headlineLarge = base.headlineLarge.copy(fontFamily = customFontFamily),
-                headlineMedium = base.headlineMedium.copy(fontFamily = customFontFamily),
-                headlineSmall = base.headlineSmall.copy(fontFamily = customFontFamily),
-                titleLarge = base.titleLarge.copy(fontFamily = customFontFamily),
-                titleMedium = base.titleMedium.copy(fontFamily = customFontFamily),
-                titleSmall = base.titleSmall.copy(fontFamily = customFontFamily),
-                bodyLarge = base.bodyLarge.copy(fontFamily = customFontFamily),
-                bodyMedium = base.bodyMedium.copy(fontFamily = customFontFamily),
-                bodySmall = base.bodySmall.copy(fontFamily = customFontFamily),
-                labelLarge = base.labelLarge.copy(fontFamily = customFontFamily),
-                labelMedium = base.labelMedium.copy(fontFamily = customFontFamily),
-                labelSmall = base.labelSmall.copy(fontFamily = customFontFamily)
+                headlineLarge = base.headlineLarge.copy(fontFamily = font),
+                headlineMedium = base.headlineMedium.copy(fontFamily = font),
+                headlineSmall = base.headlineSmall.copy(fontFamily = font),
+                titleLarge = base.titleLarge.copy(fontFamily = font),
+                titleMedium = base.titleMedium.copy(fontFamily = font),
+                titleSmall = base.titleSmall.copy(fontFamily = font),
+                bodyLarge = base.bodyLarge.copy(fontFamily = font),
+                bodyMedium = base.bodyMedium.copy(fontFamily = font),
+                bodySmall = base.bodySmall.copy(fontFamily = font),
+                labelLarge = base.labelLarge.copy(fontFamily = font),
+                labelMedium = base.labelMedium.copy(fontFamily = font),
+                labelSmall = base.labelSmall.copy(fontFamily = font)
             )
         } else {
             base
+        }
+    }
+
+    val shapes = remember(isPaperTheme) {
+        if (isPaperTheme) {
+            Shapes(
+                extraSmall = RoundedCornerShape(2.dp),
+                small = RoundedCornerShape(4.dp),
+                medium = RoundedCornerShape(6.dp),
+                large = RoundedCornerShape(8.dp),
+                extraLarge = RoundedCornerShape(12.dp),
+            )
+        } else {
+            Shapes()
         }
     }
 
@@ -353,9 +371,9 @@ fun MaterialThemeWrapper(
         colorScheme = colorScheme,
         typography = materialTypography,
         motionScheme = MotionScheme.expressive(),
-        shapes = Shapes()
+        shapes = shapes
     ) {
-        val legadoTypography = remember(materialTypography, customFontFamily) {
+        val legadoTypography = remember(materialTypography, customFontFamily, isPaperTheme) {
             materialTypography.toLegadoTypography().withFont(customFontFamily)
         }
         val surfaceInput = themeSettings.bookInfoInputColor
