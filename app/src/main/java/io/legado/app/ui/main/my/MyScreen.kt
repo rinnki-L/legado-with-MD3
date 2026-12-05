@@ -77,7 +77,6 @@ import org.koin.androidx.compose.koinViewModel
 fun MyRouteScreen(
     viewModel: MyViewModel = koinViewModel(),
     onOpenSettings: () -> Unit,
-    onNavigateToChat: () -> Unit,
     onNavigate: (PrefClickEvent) -> Unit,
     onBackClick: (() -> Unit)? = null,
 ) {
@@ -109,7 +108,6 @@ fun MyRouteScreen(
         state = uiState,
         onIntent = viewModel::onIntent,
         onOpenSettings = onOpenSettings,
-        onNavigateToChat = onNavigateToChat,
         onNavigate = onNavigate,
         onBackClick = onBackClick,
     )
@@ -121,7 +119,6 @@ fun MyScreen(
     state: MyUiState,
     onIntent: (MyIntent) -> Unit,
     onOpenSettings: () -> Unit,
-    onNavigateToChat: () -> Unit,
     onNavigate: (PrefClickEvent) -> Unit,
     onBackClick: (() -> Unit)? = null,
 ) {
@@ -228,11 +225,6 @@ fun MyScreen(
             SplicedColumnGroup(
                 title = stringResource(R.string.other)
             ) {
-                ClickableSettingItem(
-                    title = stringResource(R.string.ai_chat),
-                    imageVector = AppIcons.leadingOrNull(Icons.Default.AutoAwesome),
-                    onClick = onNavigateToChat
-                )
                 ClickableSettingItem(
                     title = stringResource(R.string.setting),
                     imageVector = AppIcons.leadingOrNull(Icons.Default.Settings),

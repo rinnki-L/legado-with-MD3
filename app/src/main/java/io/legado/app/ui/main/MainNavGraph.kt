@@ -57,8 +57,6 @@ import io.legado.app.service.AudioPlayService
 import io.legado.app.ui.about.AboutEffect
 import io.legado.app.ui.about.AboutScreen
 import io.legado.app.ui.about.AboutViewModel
-import io.legado.app.ui.ai.chat.AiChatRouteScreen
-import io.legado.app.ui.ai.chat.AiReadingContext
 import io.legado.app.ui.book.audio.AudioPlayEffect
 import io.legado.app.ui.book.audio.AudioPlayIntent
 import io.legado.app.ui.book.audio.AudioPlayScreenContent
@@ -144,11 +142,6 @@ import io.legado.app.feature.settings.search.SettingsSearchCatalog
 import io.legado.app.feature.settings.search.SettingsSearchPage
 import io.legado.app.feature.settings.search.SettingsSearchTargetScope
 import io.legado.app.feature.settings.reading.ReadSetting
-import io.legado.app.ui.config.ai.AiConfigRouteScreen
-import io.legado.app.ui.config.ai.AiModelEditRouteScreen
-import io.legado.app.ui.config.ai.AiProviderEditRouteScreen
-import io.legado.app.ui.config.ai.prompt.AiPromptConfigRouteScreen
-import io.legado.app.ui.config.ai.summary.AiSummaryConfigRouteScreen
 import io.legado.app.ui.config.backupConfig.BackupConfigRouteScreen
 import io.legado.app.ui.config.coverConfig.CoverAlbumManageRouteScreen
 import io.legado.app.ui.config.coverConfig.CoverConfigRouteScreen
@@ -535,9 +528,6 @@ fun MainActivity.mainEntryProvider(
             onOpenSettings = {
                 onNavigateToRoute(MainRouteSettings)
             },
-            onNavigateToChat = {
-                onNavigateToRoute(MainRouteAiChat())
-            },
             onNavigateToSearch = { key ->
                 onNavigateToRoute(
                     MainRouteSearch(
@@ -686,7 +676,6 @@ fun MainActivity.mainEntryProvider(
             onNavigateToCover = { pushRoute(MainRouteSettingsCover) },
             onNavigateToTheme = { pushRoute(MainRouteSettingsTheme) },
             onNavigateToBackup = { pushRoute(MainRouteSettingsBackup) },
-            onNavigateToAi = { pushRoute(MainRouteSettingsAi) },
             onNavigateToDownloadCache = { pushRoute(MainRouteSettingsDownloadCache) },
             onNavigateToTranslation = { pushRoute(MainRouteSettingsTranslation) },
             onNavigateToLab = { pushRoute(MainRouteSettingsLabConfig) },
@@ -748,62 +737,6 @@ fun MainActivity.mainEntryProvider(
 
     entry<MainRouteSettingsBackup> {
         SettingsDestinationContent(SettingsSearchPage.Backup, onNavigateBack)
-    }
-
-    entry<MainRouteSettingsAi> {
-        SettingsDestinationContent(SettingsSearchPage.Ai, onNavigateBack)
-    }
-
-    entry<MainRouteSettingsAiSummary> {
-        SettingsDestinationContent(SettingsSearchPage.AiSummary, onNavigateBack)
-    }
-
-    entry<MainRouteSettingsAiPrompt> {
-        SettingsDestinationContent(SettingsSearchPage.AiPrompt, onNavigateBack)
-    }
-
-    entry<MainRouteSettingsAiProviderEdit> { route ->
-        AiProviderEditRouteScreen(
-            providerId = route.providerId,
-            onBackClick = { onNavigateBack() }
-        )
-    }
-
-    entry<MainRouteAiChat> { route ->
-        val readingContext = remember(route) {
-            route.bookUrl?.takeIf { it.isNotBlank() }?.let { bookUrl ->
-                AiReadingContext(
-                    bookUrl = bookUrl,
-                    bookName = route.bookName.orEmpty(),
-                    bookAuthor = route.bookAuthor.orEmpty(),
-                    chapterIndex = route.chapterIndex,
-                    chapterTitle = route.chapterTitle.orEmpty()
-                )
-            }
-        }
-        AiChatRouteScreen(
-            readingContext = readingContext,
-            onBackClick = { onNavigateBack() },
-            onOpenBookInfo = { book ->
-                onNavigateToRoute(
-                    MainRouteBookInfo(
-                        name = book.name,
-                        author = book.author,
-                        bookUrl = book.bookUrl,
-                        origin = book.origin,
-                        coverPath = book.coverPath
-                    )
-                )
-            }
-        )
-    }
-
-    entry<MainRouteSettingsAiModelEdit> { route ->
-        AiModelEditRouteScreen(
-            providerId = route.providerId,
-            modelProfileId = route.modelProfileId,
-            onBackClick = { onNavigateBack() }
-        )
     }
 
     entry<MainRouteSettingsDownloadCache> {
@@ -1029,17 +962,6 @@ fun MainActivity.mainEntryProvider(
                 },
                 onOpenVoiceCasting = { bookUrl ->
                     onNavigateToRoute(MainRouteBookVoiceCasting(bookUrl))
-                },
-                onOpenAiChat = { bookUrl, bookName, bookAuthor, chapterIndex, chapterTitle ->
-                    onNavigateToRoute(
-                        MainRouteAiChat(
-                            bookUrl = bookUrl,
-                            bookName = bookName,
-                            bookAuthor = bookAuthor,
-                            chapterIndex = chapterIndex,
-                            chapterTitle = chapterTitle,
-                        )
-                    )
                 },
                 onOpenReadAloudSubPage = { page ->
                     onNavigateToRoute(page.toMainRoute())
@@ -2123,29 +2045,9 @@ private fun MainEntryNavigation.SettingsDestinationContent(
         SettingsSearchPage.Backup -> {
             BackupConfigRouteScreen(onBackClick = { onNavigateBack() })
         }
-        SettingsSearchPage.Ai -> {
-            AiConfigRouteScreen(
-                onBackClick = { onNavigateBack() },
-                onNavigateToProviderEdit = { providerId ->
-                    pushRoute(MainRouteSettingsAiProviderEdit(providerId = providerId))
-                },
-                onNavigateToModelEdit = { providerId, modelProfileId ->
-                    pushRoute(
-                        MainRouteSettingsAiModelEdit(
-                            providerId = providerId,
-                            modelProfileId = modelProfileId
-                        )
-                    )
-                },
-                onNavigateToTranslation = { pushRoute(MainRouteSettingsTranslation) },
-                onNavigateToAiSummary = { pushRoute(MainRouteSettingsAiSummary) },
-                onNavigateToAiPrompt = { pushRoute(MainRouteSettingsAiPrompt) }
-            )
-        }
         SettingsSearchPage.Translation -> {
             TranslationConfigRouteScreen(
                 onBackClick = { onNavigateBack() },
-                onNavigateToAi = { pushRoute(MainRouteSettingsAi) }
             )
         }
         SettingsSearchPage.Private -> {
@@ -2162,7 +2064,6 @@ private fun MainEntryNavigation.SettingsDestinationContent(
             val context = LocalContext.current
             MyRouteScreen(
                 onOpenSettings = { onNavigateToRoute(MainRouteSettings) },
-                onNavigateToChat = { onNavigateToRoute(MainRouteAiChat()) },
                 onNavigate = { event ->
                     when (event) {
                         PrefClickEvent.OpenBookCacheManage -> onNavigateToRoute(MainRouteBookCacheManage)
@@ -2189,12 +2090,6 @@ private fun MainEntryNavigation.SettingsDestinationContent(
                 },
                 onBackClick = onNavigateBack,
             )
-        }
-        SettingsSearchPage.AiSummary -> {
-            AiSummaryConfigRouteScreen(onBackClick = { onNavigateBack() })
-        }
-        SettingsSearchPage.AiPrompt -> {
-            AiPromptConfigRouteScreen(onBackClick = { onNavigateBack() })
         }
         SettingsSearchPage.CustomTheme -> {
             CustomThemeRouteScreen(

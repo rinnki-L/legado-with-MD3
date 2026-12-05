@@ -123,32 +123,11 @@ object MainNavigator {
                 }
             }
 
-            is MainRouteAiChat -> {
-                if (
-                    currentRoute == MainRouteSettingsAi ||
-                    currentRoute == MainRouteHome ||
-                    currentRoute is MainRouteReadBook
-                ) {
-                    backStack.add(route)
-                } else {
-                    backStack.clear()
-                    backStack.add(MainRouteHome)
-                    backStack.add(MainRouteSettings)
-                    backStack.add(MainRouteSettingsAi)
-                    backStack.add(route)
-                }
-            }
-
             MainRouteSettingsOther,
             MainRouteSettingsRead,
             MainRouteSettingsCover,
             MainRouteSettingsTheme,
             MainRouteSettingsBackup,
-            MainRouteSettingsAi,
-            is MainRouteSettingsAiProviderEdit,
-            is MainRouteSettingsAiModelEdit,
-            MainRouteSettingsAiSummary,
-            MainRouteSettingsAiPrompt,
             MainRouteSettingsCustomTheme,
             MainRouteSettingsThemeManage,
             MainRouteSettingsDownloadCache,
@@ -244,8 +223,7 @@ object MainNavigator {
                     currentRoute is MainRouteExploreShow ||
                     currentRoute is MainRouteBookInfo ||
                     currentRoute is MainRouteCache ||
-                    currentRoute is MainRouteReadBook ||
-                    currentRoute is MainRouteAiChat
+                    currentRoute is MainRouteReadBook
                 ) {
                     backStack.add(route)
                 } else {
@@ -547,8 +525,6 @@ object MainNavigator {
             MainRouteConst.ROUTE_SETTINGS_COVER -> MainRouteSettingsCover
             MainRouteConst.ROUTE_SETTINGS_THEME -> MainRouteSettingsTheme
             MainRouteConst.ROUTE_SETTINGS_BACKUP -> MainRouteSettingsBackup
-            MainRouteConst.ROUTE_SETTINGS_AI -> MainRouteSettingsAi
-            MainRouteConst.ROUTE_AI_CHAT -> MainRouteAiChat()
             MainRouteConst.ROUTE_SETTINGS_CUSTOM_THEME -> MainRouteSettingsCustomTheme
             MainRouteConst.ROUTE_SETTINGS_BUBBLE -> MainRouteSettingsBubble
             MainRouteConst.ROUTE_SETTINGS_PRIVATE -> MainRouteSettingsPrivate

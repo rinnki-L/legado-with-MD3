@@ -478,15 +478,6 @@ internal fun buildReadMenuActionDefs(
         def("bubble_style") {
             onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.BubbleStyle))
         },
-        def("ai_chat") {
-            onIntent(ReadBookIntent.OpenAiChat)
-        },
-        def("ai_summary") {
-            onIntent(ReadBookIntent.OpenChapterSummary)
-        },
-        def("ai_rewrite") {
-            onIntent(ReadBookIntent.OpenAiCurrentChapterRewrite)
-        },
         def("multi_role_read", isActive = state.useMultiSpeaker) {
             onIntent(ReadBookIntent.SetUseMultiSpeaker(!state.useMultiSpeaker))
         },
@@ -495,9 +486,6 @@ internal fun buildReadMenuActionDefs(
         },
         def("cast_table") {
             onIntent(ReadBookIntent.OpenBookVoiceCasting)
-        },
-        def("ai_cast") {
-            onIntent(ReadBookIntent.OpenAiCastDialog)
         },
         def("more_actions") {
             onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.MoreActions))
